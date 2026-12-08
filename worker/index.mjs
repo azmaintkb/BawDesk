@@ -32,7 +32,7 @@ const MAX_BULK_ITEMS = 200;
 const EIP712_PURPOSE = "Authenticate .ai wallet session on BawDesk. Zero gas, zero token transfers.";
 const EIP712_LEGACY_PURPOSE = "Link .ai wallet to BawDesk & install bawdesk-sync skill. Zero gas, zero transfers.";
 const ERC1271_MAGIC_WORD = "0x1626ba7e" + "0".repeat(56);
-const SKILL_MD_SHA256 = "a3295a90fe2cb5d45e5b63d46a04941212e3953d59d056ad28a69bbc4cc82b67";
+const SKILL_MD_SHA256 = "0cf662a98a64052d9197f6501413fbebcde545ae48ca556a87d528f4f6a070e4";
 
 const ALLOWED_PRIVATE_ORIGINS = new Set([
   "https://bawdesk.xyz",
@@ -642,7 +642,7 @@ async function fetchBscTransfersViaIndexer(walletAddress, limit = MAX_BSC_TRANSF
     }`;
     const res = await fetchWithTimeout(
       `https://api.rabby.io/v1/user/history_list?${qs}`,
-      { headers: { accept: "application/json", "user-agent": "BawDesk/5.1" } },
+      { headers: { accept: "application/json", "user-agent": "BawDesk/7.0" } },
       5500
     ).catch(() => null);
     if (!res || !res.ok) break;

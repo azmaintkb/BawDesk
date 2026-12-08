@@ -9,7 +9,7 @@ window.AGENTHUB_CONFIG = {
   agcTokenAddress: "0x63dea5aCdbE1F27c968907D08610A5f0A0284bA6",
   burnAddress: "0x000000000000000000000000000000000000dEaD",
   agentPerpVaultV3: "0x01a0B883c7Edd861dD97D1e20cc9145669F31ecF",
-  skillSha256: "a3295a90fe2cb5d45e5b63d46a04941212e3953d59d056ad28a69bbc4cc82b67",
+  skillSha256: "0cf662a98a64052d9197f6501413fbebcde545ae48ca556a87d528f4f6a070e4",
   sourcifyUrl: "https://repo.sourcify.dev/56/0xf0385f3Cd1fAe51Fa754bFEddB3Bba5ea3b56200",
   maintainerContact: "@bawdesk · Telegram & X",
 };

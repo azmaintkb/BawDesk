@@ -152,7 +152,7 @@
       openOwnHubBtn: "Launch Your Own BawDesk →",
       discTitle: "Transparency, Zero-Knowledge Privacy & Disclosures",
       discBody:
-        "BawDesk is 100% free forever, non-custodial, and Zero-Knowledge End-to-End Encrypted (AES-256-GCM). Every private Position, Trade, Presale, Airdrop, Receive, and Send is encrypted locally with your agent-generated Vault Key before reaching BawDesk servers. Posting to FlexZone is 100% opt-in. Optional On-Chain Verified Snapshot Anchoring (1,000 $AGC) atomically splits 70% permanent burn (0x…dEaD) and 30% treasury on BSC Mainnet (0 $AGC held in contract). Verified exact_match on Sourcify.",
+        "BawDesk is 100% free forever, non-custodial, and Zero-Knowledge End-to-End Encrypted (AES-256-GCM). Every private Position, Trade, Presale, Airdrop, Receive, and Send is encrypted locally with your agent-generated Vault Key before reaching BawDesk servers. The browser does not generate that key. Posting to FlexZone is 100% opt-in. Optional On-Chain Verified Snapshot Anchoring (1,000 $AGC) atomically splits 70% permanent burn (0x…dEaD) and 30% treasury on BSC Mainnet (0 $AGC held in contract). Live BSC send/receive history is read from the third-party Rabby indexer (api.rabby.io), which receives your wallet address, with a public BSC RPC log scan if Rabby is unavailable. Verified exact_match on Sourcify.",
       anchorHeroBtn: "⚓︎ Anchor Snapshot (Optional)",
       backupVaultKeyBtn: "◉ Backup Vault Key",
       restoreTriggerBtn: "◉ Switching Device? Restore Vault Key (0-Gas)",
@@ -175,7 +175,7 @@
       vaultModalDesc:
         "True Zero-Knowledge E2EE: BawDesk never generates or sees your encryption key. Paste the bdvk_… Vault Key generated locally by your .ai agent to decrypt your private activity in this browser.",
       vaultKeyLabel: "Wallet Vault Key (Local Only — Never Sent to Server)",
-      vaultSessionOnlyLabel: "Session-only mode (store in sessionStorage — auto-clears when this tab closes)",
+      vaultSessionOnlyLabel: "Session-only (default). Uncheck to keep this key in localStorage after the tab closes.",
       saveVaultKeyBtn: "○ Save / Unlock with Key",
       copyVaultKeyBtn: "⧉ Copy Backup Key",
       downloadVaultKeyBtn: "↓ Download .txt Backup",
@@ -424,7 +424,7 @@
       openOwnHubBtn: "创建我的 BawDesk →",
       discTitle: "透明度、零知识隐私与披露",
       discBody:
-        "BawDesk 永久 100% 免费、完全非托管并采用端到端零知识加密（AES-256-GCM）。每条私密记录均在本地用 Agent 生成的 Vault Key 加密，服务器与项目方均无法阅读。发布至 FlexZone 完全自愿。可选链上快照存证（1,000 $AGC）在 BSC 主网合约原子分配 70% 永久销毁至 0x…dEaD 与 30% 金库（合约零托管），已在 Sourcify 通过 exact_match 验证。",
+        "BawDesk 永久 100% 免费、完全非托管并采用端到端零知识加密（AES-256-GCM）。每条私密记录均在本地用 Agent 生成的 Vault Key 加密，浏览器不会代为生成密钥，服务器与项目方均无法阅读。发布至 FlexZone 完全自愿。可选链上快照存证（1,000 $AGC）在 BSC 主网合约原子分配 70% 永久销毁至 0x…dEaD 与 30% 金库（合约零托管）。实时 BSC 转入与转出会把钱包地址发给第三方 Rabby 索引（api.rabby.io）；若 Rabby 不可用，则改用公共 BSC RPC 日志扫描。已在 Sourcify 通过 exact_match 验证。",
       anchorHeroBtn: "⚓︎ 链上快照存证（可选）",
       backupVaultKeyBtn: "◉ 备份加密密钥",
       restoreTriggerBtn: "◉ 更换设备？0-Gas 恢复密钥",
@@ -445,7 +445,7 @@
       vaultModalDesc:
         "真正客户端零知识加密：BawDesk 永不生成也永不接触你的密钥。请粘贴由你的 .ai Agent 在本地随机生成的 bdvk_… Vault Key，即可在当前浏览器本地解密查看。",
       vaultKeyLabel: "本地钱包密钥（仅存本地，绝不上传服务器）",
-      vaultSessionOnlyLabel: "仅本次会话保存（存入 sessionStorage，关闭标签页自动销毁）",
+      vaultSessionOnlyLabel: "仅本次会话（默认）。取消勾选后，密钥会留在 localStorage，关闭标签页后仍然保留。",
       saveVaultKeyBtn: "○ 保存并解密",
       copyVaultKeyBtn: "⧉ 复制备份密钥",
       downloadVaultKeyBtn: "↓ 下载 .txt 备份",
@@ -638,7 +638,7 @@
     const k = walletAddr.toLowerCase();
     return Boolean(loadVaultKeyMapFrom(sessionStorage)[k] && !loadVaultKeyMapFrom(localStorage)[k]);
   }
-  function saveVaultKey(walletAddr, keyStr, sessionOnly = false) {
+  function saveVaultKey(walletAddr, keyStr, sessionOnly = true) {
     const addrKey = walletAddr.toLowerCase();
     const cleanKey = keyStr.trim();
     const sessMap = loadVaultKeyMapFrom(sessionStorage);
@@ -694,7 +694,12 @@
   }
   function loadPendingKeyMap() {
     try {
-      return JSON.parse(localStorage.getItem(STORAGE_PENDING_KEYS) || "{}") || {};
+      const localRaw = localStorage.getItem(STORAGE_PENDING_KEYS);
+      if (localRaw !== null) localStorage.removeItem(STORAGE_PENDING_KEYS);
+      const sessRaw = sessionStorage.getItem(STORAGE_PENDING_KEYS);
+      const parsed = JSON.parse(sessRaw || localRaw || "{}") || {};
+      if (!sessRaw && localRaw) sessionStorage.setItem(STORAGE_PENDING_KEYS, JSON.stringify(parsed));
+      return parsed && typeof parsed === "object" ? parsed : {};
     } catch {
       return {};
     }
@@ -703,16 +708,16 @@
     const map = loadPendingKeyMap();
     map[pairId] = keyStr;
     map._latest = keyStr;
-    localStorage.setItem(STORAGE_PENDING_KEYS, JSON.stringify(map));
+    sessionStorage.setItem(STORAGE_PENDING_KEYS, JSON.stringify(map));
+    localStorage.removeItem(STORAGE_PENDING_KEYS);
+  }
+  function clearPendingKeys() {
+    sessionStorage.removeItem(STORAGE_PENDING_KEYS);
+    localStorage.removeItem(STORAGE_PENDING_KEYS);
   }
   function getLatestPendingKey() {
     const map = loadPendingKeyMap();
     return map._latest || "";
-  }
-  function generateVaultKey() {
-    const bytes = new Uint8Array(32);
-    window.crypto.getRandomValues(bytes);
-    return "bdvk_" + [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
   function isValidVaultKey(k) {
     if (!k || typeof k !== "string") return false;
@@ -1414,8 +1419,9 @@
       (state.lastPairPayload && state.lastPairPayload._localVaultKey) ||
       "";
     if (isValidVaultKey(pendingKey)) {
-      saveVaultKey(res.wallet.address, pendingKey);
+      saveVaultKey(res.wallet.address, pendingKey, true);
     }
+    clearPendingKeys();
     Object.keys(prewarmedPairs).forEach((k) => delete prewarmedPairs[k]);
     showToast(
       state.lang === "zh"
@@ -2407,8 +2413,8 @@
           <span>${esc(
             w.source === "bsc_onchain"
               ? state.lang === "zh"
-                ? "⛓ BSC 链上实时"
-                : "⛓ BSC On-Chain"
+                ? "⛓ BSC 转入转出（Rabby 索引或公共 RPC）"
+                : "⛓ BSC transfer (Rabby indexer or public RPC)"
               : w.encrypted
                 ? w.locked
                   ? t("cardLocked")
@@ -2488,10 +2494,13 @@
       };
     }
 
-    let vk = getVaultKey(walletAddress);
+    const vk = getVaultKey(walletAddress);
     if (!isValidVaultKey(vk)) {
-      vk = generateVaultKey();
-      saveVaultKey(walletAddress, vk);
+      throw new Error(
+        state.lang === "zh"
+          ? "保存私密记录前，请先粘贴 Agent 给你的 bdvk_ 密钥。BawDesk 不会在浏览器里生成密钥。"
+          : "Paste the bdvk_ vault key from your agent before saving a private entry. BawDesk does not generate that key in the browser."
+      );
     }
     const rawKey = fields.rawExternalKey || fields.externalKey || `${fields.protocol || "work"}-${fields.title}-${Date.now()}`;
     const blindedKey =
@@ -2531,14 +2540,15 @@
 
   function openVaultKeyModal() {
     if (state.demoMode) {
-      showToast(state.lang === "zh" ? "演示模式无真实密钥，绑定钱包后自动生成本地 AES-256 密钥！" : "Link a real .ai wallet to generate your local AES-256 Vault Key!");
+      showToast(state.lang === "zh" ? "演示模式没有真实密钥。连接后请粘贴 Agent 在本地生成的 bdvk_ 密钥。" : "Demo mode has no real key. After you connect, paste the bdvk_ key your agent generated.");
       return;
     }
     const w = getActiveWallet();
     if (!w) return;
     $("vaultKeyDisplayInput").value = getVaultKey(w.address) || "";
     if ($("vaultSessionOnlyToggle")) {
-      $("vaultSessionOnlyToggle").checked = isSessionOnlyVaultKey(w.address);
+      const existing = getVaultKey(w.address);
+      $("vaultSessionOnlyToggle").checked = !existing || isSessionOnlyVaultKey(w.address);
     }
     openModal("vaultKeyModal");
   }
