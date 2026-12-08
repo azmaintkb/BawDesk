@@ -584,6 +584,7 @@
     bscTransfersLoading: false,
     selectedWalletAddr: "ALL",
     statusTab: "present",
+    userPickedStatusTab: false,
     categoryFilter: "all",
     focusFilter: null,
     searchQuery: "",
@@ -1367,6 +1368,7 @@
         const newCount = Array.isArray(w.works) ? w.works.length : 0;
         if (newLastSync > initialLastSync || newCount !== initialWorksCount) {
           state.hubData = await decryptHubDataLocally(data);
+          if (newCount > initialWorksCount) state.userPickedStatusTab = false;
           renderDashboard();
           if (newCount > initialWorksCount) {
             const activeAfter = getActiveWallet();
@@ -1389,6 +1391,7 @@
     stopPairAutoPoll();
     closeModal("restoreModal");
     state.demoMode = false;
+    state.userPickedStatusTab = false;
     state.viewerToken = res.viewerToken;
     localStorage.setItem(STORAGE_TOKEN_KEY, res.viewerToken);
     state.selectedWalletAddr = res.wallet.address;
@@ -1969,7 +1972,21 @@
       if (nftMeta) {
         badges.push(`<span class="badge badge-gold">◈ ${esc(nftMeta.edition)} · ${esc(nftMeta.rarity)}</span>`);
       }
-      if (activeW.hasVaultKey) {
+      if (
+        !state.demoMode &&
+        activeW.hasVaultKey &&
+        activeW.e2eeStats &&
+        activeW.e2eeStats.lockedCount > 0 &&
+        activeW.e2eeStats.decryptedCount === 0
+      ) {
+        badges.push(
+          `<span class="badge badge-rose">${esc(
+            state.lang === "zh"
+              ? `✕ 密钥不匹配（${activeW.e2eeStats.lockedCount} 条未解密）`
+              : `✕ Key Mismatch (${activeW.e2eeStats.lockedCount} locked)`
+          )}</span>`
+        );
+      } else if (activeW.hasVaultKey) {
         badges.push(`<span class="badge badge-emerald">◉ E2EE AES-256-GCM</span>`);
       } else if (!state.demoMode && activeW.e2eeStats && activeW.e2eeStats.lockedCount > 0) {
         badges.push(`<span class="badge badge-rose">${esc(tf("badgeKeyRequired", { n: activeW.e2eeStats.lockedCount }))}</span>`);
@@ -2023,6 +2040,11 @@
     const presentCount = allWorks.filter((x) => x.status === "present").length;
     const pastCount = allWorks.filter((x) => x.status === "past").length;
     const totalAnchors = Number((activeW && activeW.onChain && activeW.onChain.anchorCount) || 0);
+
+    // If Active has 0 items but History/Transfers has items, auto-show All so the desk never looks empty
+    if (state.statusTab === "present" && presentCount === 0 && allWorks.length > 0 && !state.userPickedStatusTab) {
+      setStatusTab("all");
+    }
 
     $("kpiPresentVal").textContent = presentCount;
     $("kpiPastVal").textContent = pastCount;
@@ -2347,6 +2369,36 @@
     });
 
     if (!filtered.length) {
+      const activeW = getActiveWallet();
+      const e2ee = (activeW && activeW.e2eeStats) || { lockedCount: 0, decryptedCount: 0 };
+      if (!state.demoMode && activeW && e2ee.lockedCount > 0 && e2ee.decryptedCount === 0 && !q) {
+        const mismatch = Boolean(activeW.hasVaultKey);
+        const title = mismatch
+          ? state.lang === "zh"
+            ? `已保存的 Vault Key 无法解密这 ${e2ee.lockedCount} 条加密记录`
+            : `Saved Vault Key didn't match your ${e2ee.lockedCount} encrypted entries`
+          : state.lang === "zh"
+            ? `检测到 ${e2ee.lockedCount} 条端到端加密记录`
+            : `${e2ee.lockedCount} encrypted entries ready to unlock`;
+        const desc = mismatch
+          ? state.lang === "zh"
+            ? "请让你的 Agent 输出 ~/.bawdesk/config.json 中最新的 bdvk_ 密钥，然后点击下方更新密钥（本地解密耗时 <10ms）。"
+            : "Ask your agent for the latest bdvk_ vaultKey in ~/.bawdesk/config.json, then paste it below (local decryption takes <10ms)."
+          : state.lang === "zh"
+            ? "粘贴你的本地 Vault Key（bdvk_...）即可在浏览器内瞬间解密查看全部记录。"
+            : "Paste your local Vault Key (bdvk_...) to decrypt all entries locally in your browser (<10ms).";
+        const btnTxt = mismatch
+          ? state.lang === "zh"
+            ? "🔑 更新 Vault Key"
+            : "🔑 Update Vault Key"
+          : state.lang === "zh"
+            ? "🔑 输入 Vault Key 解密"
+            : "🔑 Enter Vault Key to Unlock";
+        grid.innerHTML = `<div class="empty-state"><h3>${esc(title)}</h3><p>${esc(desc)}</p><div style="margin-top:14px;"><button type="button" class="btn btn-primary btn-sm" id="emptyUnlockBtn">${esc(btnTxt)}</button></div></div>`;
+        const uBtn = $("emptyUnlockBtn");
+        if (uBtn) uBtn.onclick = openVaultKeyModal;
+        return;
+      }
       grid.innerHTML = `<div class="empty-state"><h3>${esc(t("emptyTitle"))}</h3><p>${esc(t("emptyDesc"))}</p></div>`;
       return;
     }
@@ -3735,6 +3787,7 @@
     $("statusTabs").querySelectorAll(".tab-btn").forEach((b) => {
       b.onclick = () => {
         state.focusFilter = null;
+        state.userPickedStatusTab = true;
         setStatusTab(b.getAttribute("data-status"));
         renderDashboard();
       };
@@ -3835,17 +3888,41 @@
       const sessionOnly = Boolean($("vaultSessionOnlyToggle") && $("vaultSessionOnlyToggle").checked);
       saveVaultKey(w.address, k, sessionOnly);
       markVaultBackedUp(w.address);
+      state.userPickedStatusTab = false;
       closeModal("vaultKeyModal");
-      showToast(
-        sessionOnly
-          ? state.lang === "zh"
-            ? "○ 密钥已仅存本次会话（关闭标签页自动销毁），正在本地解密..."
-            : "○ Vault Key saved for this tab session only — decrypting locally..."
-          : state.lang === "zh"
-            ? "○ 密钥已保存，正在本地解密..."
-            : "○ Vault Key saved — decrypting locally..."
-      );
       await loadHub();
+      const wAfter = getActiveWallet();
+      const st = (wAfter && wAfter.e2eeStats) || { decryptedCount: 0, lockedCount: 0 };
+      if (st.decryptedCount > 0) {
+        const extra =
+          st.lockedCount > 0
+            ? state.lang === "zh"
+              ? `（已隐藏 ${st.lockedCount} 条旧密钥记录）`
+              : ` (${st.lockedCount} older-key items hidden)`
+            : "";
+        showToast(
+          state.lang === "zh"
+            ? `✓ 已在本地瞬间解密 ${st.decryptedCount} 条加密记录${extra}`
+            : `✓ Decrypted ${st.decryptedCount} entries locally!${extra}`
+        );
+      } else if (st.lockedCount > 0) {
+        showToast(
+          state.lang === "zh"
+            ? `✕ 此 Vault Key 与 ${st.lockedCount} 条加密记录不匹配 — 请核对 ~/.bawdesk/config.json 中的最新密钥`
+            : `✕ That Vault Key didn't match any of the ${st.lockedCount} encrypted entries — check ~/.bawdesk/config.json`,
+          true
+        );
+      } else {
+        showToast(
+          sessionOnly
+            ? state.lang === "zh"
+              ? "✓ 密钥已仅存本次会话（关闭标签页自动销毁）"
+              : "✓ Vault Key saved for this tab session only"
+            : state.lang === "zh"
+              ? "✓ Vault Key 已保存"
+              : "✓ Vault Key saved"
+        );
+      }
     };
     if ($("wipeVaultKeyBtn")) {
       $("wipeVaultKeyBtn").onclick = async () => {
