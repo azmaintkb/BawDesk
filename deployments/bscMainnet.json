@@ -1,0 +1,23 @@
+{
+  "network": "bscMainnet",
+  "chainId": 56,
+  "deployedAt": "2026-12-05T19:23:46.037Z",
+  "deployer": "0x27eACc82B81d5cadc926FCF1C5cE94755e7C163C",
+  "treasury": "0x7A36eD2ddA7f41211e1f9F1Ef406e3D2B402b95A",
+  "pendingOwner": "0x7A36eD2ddA7f41211e1f9F1Ef406e3D2B402b95A",
+  "constants": {
+    "agcToken": "0x63dea5aCdbE1F27c968907D08610A5f0A0284bA6",
+    "agentRegistry": "0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F",
+    "burnAddress": "0x000000000000000000000000000000000000dEaD",
+    "burnBps": 7000,
+    "treasuryBps": 3000,
+    "initialProFeeAgc": "10000",
+    "initialAnchorFeeAgc": "1000"
+  },
+  "contracts": {
+    "registry": "0xf0385f3Cd1fAe51Fa754bFEddB3Bba5ea3b56200"
+  },
+  "txHashes": {
+    "deploy": "0xaa96135623b488c9da6b75e05df16061136ef34acfb27486d1d0d148ec6c742d"
+  }
+}

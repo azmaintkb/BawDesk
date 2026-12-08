@@ -1,0 +1,16 @@
+node_modules/
+.env
+.tmp-*.json
+.cloudflare/
+artifacts/
+cache/
+typechain-types/
+*.log
+
+.env.*
+!.env.example
+.dev.vars
+.wrangler/
+dist/
+*.pem
+*.key

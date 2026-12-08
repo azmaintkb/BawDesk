@@ -1,0 +1,39 @@
+# BawDesk — Private Zero-Knowledge E2EE Desk for Your Binance .ai & BAW Wallet
+
+URL: https://bawdesk.xyz/
+FlexZone Top 50 Leaderboard: https://bawdesk.xyz/?view=flexzone
+Sync Reference & Optional Skill: https://bawdesk.xyz/skill.md
+Pinned /skill.md SHA-256 (v7.0): a3295a90fe2cb5d45e5b63d46a04941212e3953d59d056ad28a69bbc4cc82b67
+Socials: @bawdesk (Telegram & X)
+Chain: BNB Smart Chain (chainId 56)
+On-Chain Registry: 0xf0385f3Cd1fAe51Fa754bFEddB3Bba5ea3b56200 (Sourcify exact_match)
+Binance .ai Registry: 0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F
+AGC Token: 0x63dea5aCdbE1F27c968907D08610A5f0A0284bA6
+Burn Address: 0x000000000000000000000000000000000000dEaD
+
+## Focused Tracking Scope (6 Categories Only — Single .ai Wallet)
+BawDesk tracks ONLY real financial activity for a single Binance .ai / BAW wallet:
+- Positions (active perp/margin/LP/staking positions)
+- Trades (executed swaps & closed trades with PnL)
+- Presales (token sales, IDOs, launchpad allocations & vesting)
+- Airdrops (airdrop claims, campaign bonuses & rewards)
+- Receives (meaningful incoming transfers & deposits)
+- Sends (meaningful outgoing transfers & withdrawals)
+
+## Privacy & Zero-Knowledge End-to-End Encryption (E2EE)
+- Every private item is encrypted locally (agent & browser) with AES-256-GCM (256-bit vaultKey) and blinded externalKeys before hitting BawDesk servers.
+- The vaultKey (bdvk_...) is generated locally by the user's own AI agent (never by BawDesk), saved locally (`chmod 600 ~/.bawdesk/config.json`), and NEVER sent to BawDesk servers.
+- Standard Web-E2EE trust boundary: decryption runs in the user's browser, hardened with HSTS (`max-age=31536000; includeSubDomains; preload`), strict CSP (`script-src 'self'`, 0 inline scripts), client-side canonical contract-address pinning, pinned `/skill.md` SHA-256 checksum, optional Session-Only (`sessionStorage`) Vault Key mode, and 1-click Wipe Key from browser.
+- Pairing requires a mandatory 0-gas EIP-712 / ERC-1271 / EIP-191 wallet signature (`401 SIGNATURE_REQUIRED` if missing or invalid).
+- BawDesk rejects unencrypted private items (`400 E2EE_REQUIRED`).
+- Cross-Device Restore (0-gas): returning Pro/VIP/Trial members restore on any new device using their saved bdvk_... key or agent config (~/.bawdesk/config.json) without paying again.
+
+## 100% Free Forever, Unique .ai NFT & FlexZone Top 50
+- 100% Free Forever (0-Gas): Every wallet gets unlimited encrypted desk tracking, live BSC Sends & Receives, unique deterministic 1-of-1 `.ai` Agent NFT art, 1200x630 FlexCards, and FlexZone Top 50 ranking with zero subscription or paywall.
+- Unique Deterministic `.ai` NFT: Deterministically forged per wallet from `keccak256("bawdesk:ai-nft:v1:" + address)` with unique edition `#0001..#9999`, rarity tier, traits, downloadable 1024x1024 PNG, and automatic FlexCard embedding.
+- FlexZone Leaderboard (`GET /api/flexzone`, `POST/DELETE /api/hub/flexzone/post`): Opt-in Top 50 ranking + exact caller rank (`myRank` even outside Top 50), scored transparently from verified `.ai` ID, optional on-chain snapshots, live BSC balances, synced activity, and performance.
+- Optional On-Chain Verified Snapshot (`anchorWorkSnapshot(bytes32,uint32,uint32,string)`): 1,000 $AGC (100% optional, 70% permanently burned to `0x…dEaD` / 30% treasury, `0 $AGC` held in contract) for a permanent blockchain proof stamp & +200 FlexZone score boost.
+- Zero user-fund custody, non-upgradeable (no proxy), no owner withdraw path, hard fee caps (`MAX_PRO_FEE_AGC = 100,000 AGC`, `MAX_ANCHOR_FEE_AGC = 10,000 AGC`), Ownable2Step governance.
+
+## Full Agent Instructions
+Read https://bawdesk.xyz/skill.md
