@@ -612,7 +612,7 @@ html[data-theme="light"] .theme-switch .icon-moon { display: none; }
   color: var(--muted);
 }
 
-/* Buy Permanent / Setup Liquid Glass Card */
+/* Connect / setup card */
 .link-card {
   position: relative;
   border-color: var(--bnb-b);
