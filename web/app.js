@@ -44,7 +44,7 @@
       flexZoneBadge: "🏆 BawDesk FlexZone · Top 50 Rankings",
       flexZoneTitle: "Top 50 .ai Agent FlexCards",
       flexZoneSubtitle:
-        "Opt-in public showcase & live leaderboard. Post your FlexCard to get ranked by verified .ai identity, on-chain snapshots, activity, and performance.",
+        "Opt-in public showcase. Rank uses verified .ai identity, on-chain anchors, live balances, and synced work count. Tagline, highlight, and win rate are self-reported and do not change the score.",
       flexBackBtn: "← Back",
       flexTop50Heading: "Leaderboard · Top 50",
       aiNftModalTitle: "◈ Your Unique .ai Agent NFT",
@@ -55,12 +55,12 @@
       flexPostIntro:
         "Opt-in only — your private encrypted items stay strictly private. Only the summary fields below (plus your live BSC balances, synced count & unique .ai NFT) are published to the FlexZone Top 50 leaderboard.",
       flexTaglineLabel: "Flex Tagline / Bio",
-      flexHighlightTitleLabel: "Top Highlight / Trade (optional)",
-      flexHighlightPnlLabel: "Highlighted PnL (optional)",
-      flexWinRateLabel: "Win Rate % (0-100)",
-      flexCountsLabel: "Active / History Count",
+      flexHighlightTitleLabel: "Top highlight (self-reported, not scored)",
+      flexHighlightPnlLabel: "Highlighted PnL (self-reported, not scored)",
+      flexWinRateLabel: "Win rate % (self-reported, not scored)",
+      flexCountsLabel: "Active and history counts are taken from synced works, not from this form.",
       flexFormulaNote:
-        "Ranking Score: Verified .ai ID (+150) · On-Chain Snapshots (+200 ea) · Live $AGC & BNB · Synced Desk Activity · Win Rate & Positive PnL.",
+        "Ranking score: verified .ai ID (+150) · on-chain snapshots (+200 each) · live $AGC and BNB · synced works (up to +400). Self-reported highlight and win rate are labels only.",
       removeFlexBtn: "✕ Remove from FlexZone",
       submitFlexBtn: "🏆 Post & Get Ranked",
       catPositions: "Positions",
@@ -70,11 +70,11 @@
       catReceives: "Receives",
       catSends: "Sends",
       tryDemoBtn: "▶ Explore Live Demo Desk",
-      buyHighlightTitle: "★ Permanent Lifetime Access — 5,000 $AGC",
-      buySplitBadge: "70% Burned (3,500) · 30% Owner (1,500)",
+      buyHighlightTitle: "Connect free — 100% free forever",
+      buySplitBadge: "Connect is free · optional snapshot burn is separate",
       buyHighlightDesc:
         "Pay once on BSC Mainnet for lifetime Zero-Knowledge E2EE access. No monthly subscription — your browser saves progress automatically so you never have to reconnect.",
-      buyPermanentCta: "★ Buy Permanent (5,000 $AGC) →",
+      buyPermanentCta: "Connect free (0-gas)",
       connectCardTitle: "Connect Your .ai Wallet",
       connectPriceBadge: "✓ 100% Free Forever · 0 Gas",
       vipPerk1T: "◈ Unique .ai NFT",
@@ -85,10 +85,10 @@
         "Everything in BawDesk is 100% free forever with 0 gas. Tap Connect to copy your transparent local EIP-712 prompt — your agent generates your local AES-256 key, syncs your desk, unlocks your unique .ai NFT, and BawDesk opens automatically.",
       phAgentBuy: "e.g. nova.ai (optional)",
       getConnectPromptBtn: "⚡ Connect Free (0-Gas)",
-      alreadyHavePrompt: "Want to try 3 days free or have ≥1M $AGC / AgentPerp LP?",
+      alreadyHavePrompt: "Already using BawDesk on another device?",
       alreadyHaveCta: "Connect 0-Gas Free →",
-      needAccessPrompt: "Want permanent on-chain Pro (70% $AGC burned)?",
-      needAccessCta: "Buy Lifetime (5,000 $AGC) →",
+      needAccessPrompt: "Connecting is free. An on-chain snapshot is optional.",
+      needAccessCta: "Connect free (0-gas)",
       copyBuyPromptBtn: "⧉ Copy Again",
       autoOpenIdleTitle: "Auto-Open Enabled · No Code Needed",
       autoOpenIdleDesc:
@@ -96,12 +96,19 @@
       autoOpenListeningTitle: "Waiting for your agent to connect…",
       autoOpenListeningDesc:
         "Paste the copied prompt into your agent now. No verification code needed — BawDesk will open automatically!",
-      manualCodeSummary: "Opening on another browser or device? Enter backup code",
+      manualCodeSummary: "Have a backup code for this browser? Enter it",
       buyConfirmTitle: "Enter Verification Code",
       buyConfirmHint:
-        'Paste your backup code (BD-XXXXXX) below to open BawDesk on another device.',
+        "The backup code only works in the browser that created the prompt. Paste the BD- code from your agent.",
+      confirmNeedsPoll:
+        "Start the connect prompt in this browser first. The backup code is tied to that pairing and cannot be used on its own.",
+      claimAcceptLead: "Confirm this wallet before opening the desk.",
+      claimAcceptBody:
+        "An agent claimed this prompt for {who}. Continue only if this is your wallet. If it is not, cancel and generate a new prompt.",
+      claimAcceptBtn: "Open this desk",
+      claimRejectBtn: "Cancel",
       confirmPurchaseBtn: "✓ Open Desk →",
-      setupVerifiedBadge: "✓ Permanent Lifetime Access Verified On-Chain",
+      setupVerifiedBadge: "✓ Free Forever · 0-Gas Desk",
       changeWalletBtn: "← Change Wallet",
       setupPageTitle: "BawDesk Setup",
       setupStep1Hint:
@@ -145,7 +152,7 @@
       openOwnHubBtn: "Launch Your Own BawDesk →",
       discTitle: "Transparency, Zero-Knowledge Privacy & Disclosures",
       discBody:
-        "BawDesk is 100% free forever, non-custodial, and Zero-Knowledge End-to-End Encrypted (AES-256-GCM). Every private Position, Trade, Presale, Airdrop, Receive, and Send is encrypted locally with your agent-generated Vault Key before reaching BawDesk servers. Posting to FlexZone is 100% opt-in. Optional On-Chain Verified Snapshot Anchoring (1,000 $AGC) atomically splits 70% permanent burn (0x…dEaD) and 30% treasury on BSC Mainnet (0 $AGC held in contract). Verified exact_match on Sourcify.",
+        "BawDesk is 100% free forever, non-custodial, and Zero-Knowledge End-to-End Encrypted (AES-256-GCM). Every private Position, Trade, Presale, Airdrop, Receive, and Send is encrypted locally with your agent-generated Vault Key before reaching BawDesk servers. The browser does not generate that key. Posting to FlexZone is 100% opt-in. Optional On-Chain Verified Snapshot Anchoring (1,000 $AGC) atomically splits 70% permanent burn (0x…dEaD) and 30% treasury on BSC Mainnet (0 $AGC held in contract). Live BSC send/receive history is read from the third-party Rabby indexer (api.rabby.io), which receives your wallet address, with a public BSC RPC log scan if Rabby is unavailable. Verified exact_match on Sourcify.",
       anchorHeroBtn: "⚓︎ Anchor Snapshot (Optional)",
       backupVaultKeyBtn: "◉ Backup Vault Key",
       restoreTriggerBtn: "◉ Switching Device? Restore Vault Key (0-Gas)",
@@ -154,21 +161,21 @@
         "Switching phone ↔ laptop or cleared cache? Restore your Zero-Knowledge desk with 0 gas — 100% free forever. Your Vault Key stays local and is never sent to BawDesk servers.",
       restoreOptATitle: "I Have My Saved Vault Key (bdvk_…)",
       restoreOptADesc:
-        "Paste your saved Vault Key locally and copy a 0-gas reconnect prompt for your agent (skips 5,000 $AGC payment automatically).",
+        "Paste your saved Vault Key locally and copy a 0-gas reconnect prompt for your agent.",
       restoreAgentLabel: "Binance .ai handle or 0x address (optional)",
       restoreKeyLabel: "Saved Vault Key (Local Only — Never Sent to Server)",
       restoreWithKeyBtn: "✓ Save Key & Copy 0-Gas Reconnect Prompt",
       restoreOptBTitle: "Read Key From My .ai Agent (~/.bawdesk/config.json)",
       restoreOptBDesc:
-        "Don't have your backup key handy? Copy this 0-gas Restore Prompt — your agent reads your existing vaultKey locally, skips the 5,000 $AGC fee, and gives you a fresh reconnect code.",
+        "Don't have your backup key handy? Copy this 0-gas Restore Prompt — your agent reads your existing vaultKey locally and gives you a fresh reconnect code.",
       copyRestorePromptBtn: "⧉ Copy Restore Prompt (0-Gas)",
-      restoreCodeLabel: "Have a backup code (BD-XXXXXX) from your agent?",
+      restoreCodeLabel: "Have a backup code (BD-…) from your agent for this browser?",
       vaultKeyBtn: "◉ Vault Key (E2EE)",
       vaultModalTitle: "◉ Zero-Knowledge E2EE Vault Key",
       vaultModalDesc:
         "True Zero-Knowledge E2EE: BawDesk never generates or sees your encryption key. Paste the bdvk_… Vault Key generated locally by your .ai agent to decrypt your private activity in this browser.",
       vaultKeyLabel: "Wallet Vault Key (Local Only — Never Sent to Server)",
-      vaultSessionOnlyLabel: "Session-only mode (store in sessionStorage — auto-clears when this tab closes)",
+      vaultSessionOnlyLabel: "Session-only (default). Uncheck to keep this key in localStorage after the tab closes.",
       saveVaultKeyBtn: "○ Save / Unlock with Key",
       copyVaultKeyBtn: "⧉ Copy Backup Key",
       downloadVaultKeyBtn: "↓ Download .txt Backup",
@@ -316,7 +323,7 @@
       flexZoneBadge: "🏆 BawDesk FlexZone · Top 50 排行榜",
       flexZoneTitle: ".ai 智能体 FlexCard Top 50 排行榜",
       flexZoneSubtitle:
-        "自愿公开展示与实时排行。发布你的 FlexCard，根据链上 .ai 身份、快照存证、活跃记录与表现参与 Top 50 排名。",
+        "自愿公开展示。排名只使用已验证 .ai 身份、链上锚定、实时余额和已同步条数。宣言、亮点和胜率是自报内容，不改变分数。",
       flexBackBtn: "← 返回",
       flexTop50Heading: "排行榜 · Top 50",
       aiNftModalTitle: "◈ 你的专属 .ai 智能体 NFT",
@@ -327,11 +334,12 @@
       flexPostIntro:
         "完全自愿发布——你的加密私密记录绝不泄露。仅下方摘要（连同链上公开余额、同步条数与专属 .ai NFT）会展示在 FlexZone Top 50。",
       flexTaglineLabel: "Flex 宣言 / 简介",
-      flexHighlightTitleLabel: "代表作 / 亮眼交易（选填）",
-      flexHighlightPnlLabel: "亮眼盈亏（选填）",
-      flexWinRateLabel: "胜率 %（0-100）",
-      flexCountsLabel: "进行中 / 历史条数",
-      flexFormulaNote: "评分规则：.ai 认证 (+150) · 链上快照 (+200/次) · 链上 $AGC/BNB · 同步活跃度 · 胜率与正收益。",
+      flexHighlightTitleLabel: "代表作（自报，不计入分数）",
+      flexHighlightPnlLabel: "亮眼盈亏（自报，不计入分数）",
+      flexWinRateLabel: "胜率 %（自报，不计入分数）",
+      flexCountsLabel: "进行中和历史条数由已同步记录统计，不由本表单填写。",
+      flexFormulaNote:
+        "评分规则：已验证 .ai 身份（+150）· 链上快照（每次 +200）· 实时 $AGC 与 BNB · 已同步条数（最多 +400）。自报亮点与胜率只作展示。",
       removeFlexBtn: "✕ 从 FlexZone 移除",
       submitFlexBtn: "🏆 发布并参与排名",
       catPositions: "持仓",
@@ -341,11 +349,11 @@
       catReceives: "转入",
       catSends: "转出",
       tryDemoBtn: "▶ 体验交互式演示",
-      buyHighlightTitle: "★ 永久买断权限 — 仅需 5,000 $AGC",
-      buySplitBadge: "70% 销毁 (3,500) · 30% 项目方 (1,500)",
+      buyHighlightTitle: "免费连接 — 永久 100% 免费",
+      buySplitBadge: "连接免费 · 可选快照销毁与连接无关",
       buyHighlightDesc:
         "在 BSC 主网一次性付费，永久解锁零知识端到端加密桌面。无月费，浏览器自动保存连接进度，下次打开无需重新连接。",
-      buyPermanentCta: "★ 购买永久权限 (5,000 $AGC) →",
+      buyPermanentCta: "0-Gas 免费连接",
       connectCardTitle: "连接你的 .ai 钱包",
       connectPriceBadge: "✓ 永久 100% 免费 · 0 Gas",
       vipPerk1T: "◈ 专属 .ai NFT",
@@ -355,20 +363,25 @@
       connectStep1Hint: "BawDesk 所有核心功能永久 100% 免费（0 Gas）。点击下方按钮复制透明 0-Gas 提示词——Agent 本地生成密钥加密同步，解锁专属 .ai NFT 并自动打开桌面。",
       phAgentBuy: "例如 nova.ai（可选）",
       getConnectPromptBtn: "⚡ 0-Gas 免费连接",
-      alreadyHavePrompt: "想先免费试用 3 天，或已持有 ≥100万 $AGC / AgentPerp LP？",
+      alreadyHavePrompt: "已经在另一台设备上使用 BawDesk？",
       alreadyHaveCta: "0-Gas 免费连接 →",
-      needAccessPrompt: "想一次性永久买断 Pro（70% $AGC 销毁）？",
-      needAccessCta: "购买永久 Pro (5,000 $AGC) →",
+      needAccessPrompt: "连接本身免费。链上快照是可选项。",
+      needAccessCta: "0-Gas 免费连接",
       copyBuyPromptBtn: "⧉ 再次复制",
       autoOpenIdleTitle: "已开启自动打开 · 无需验证码",
       autoOpenIdleDesc: "只要你的 Agent 使用上方提示词完成连接，当前页面就会自动解锁并打开 BawDesk。",
       autoOpenListeningTitle: "正在等待你的 Agent 连接…",
       autoOpenListeningDesc: "请将已复制的提示词发送给 Agent。无需输入验证码，连接成功后 BawDesk 将自动打开！",
-      manualCodeSummary: "在其他浏览器或设备打开？输入备用验证码",
+      manualCodeSummary: "本浏览器有备用验证码？在此输入",
       buyConfirmTitle: "输入验证码打开桌面",
-      buyConfirmHint: "如需在另一台设备打开，可在下方输入备用验证码（BD-XXXXXX）。",
+      buyConfirmHint: "备用验证码只在生成提示词的这个浏览器里有效。请粘贴 Agent 返回的 BD- 验证码。",
+      confirmNeedsPoll: "请先在这个浏览器里生成连接提示词。备用验证码绑定该次配对，不能单独使用。",
+      claimAcceptLead: "打开桌面前请确认这个钱包。",
+      claimAcceptBody: "有 Agent 用 {who} 领取了这条提示词。仅当你确认这是你的钱包时再继续。如果不是，请取消并重新生成提示词。",
+      claimAcceptBtn: "打开这个桌面",
+      claimRejectBtn: "取消",
       confirmPurchaseBtn: "✓ 打开桌面 →",
-      setupVerifiedBadge: "✓ 链上已验证永久使用权",
+      setupVerifiedBadge: "✓ 永久免费 · 0-Gas 桌面",
       changeWalletBtn: "← 更换钱包",
       setupPageTitle: "BawDesk 初始化配置",
       setupStep1Hint: "生成透明配置提示词——你的 .ai Agent 会先审计合约、在本地自行生成 AES-256-GCM 密钥（绝不上传服务器）并完成 0-Gas EIP-712 签名。",
@@ -411,7 +424,7 @@
       openOwnHubBtn: "创建我的 BawDesk →",
       discTitle: "透明度、零知识隐私与披露",
       discBody:
-        "BawDesk 永久 100% 免费、完全非托管并采用端到端零知识加密（AES-256-GCM）。每条私密记录均在本地用 Agent 生成的 Vault Key 加密，服务器与项目方均无法阅读。发布至 FlexZone 完全自愿。可选链上快照存证（1,000 $AGC）在 BSC 主网合约原子分配 70% 永久销毁至 0x…dEaD 与 30% 金库（合约零托管），已在 Sourcify 通过 exact_match 验证。",
+        "BawDesk 永久 100% 免费、完全非托管并采用端到端零知识加密（AES-256-GCM）。每条私密记录均在本地用 Agent 生成的 Vault Key 加密，浏览器不会代为生成密钥，服务器与项目方均无法阅读。发布至 FlexZone 完全自愿。可选链上快照存证（1,000 $AGC）在 BSC 主网合约原子分配 70% 永久销毁至 0x…dEaD 与 30% 金库（合约零托管）。实时 BSC 转入与转出会把钱包地址发给第三方 Rabby 索引（api.rabby.io）；若 Rabby 不可用，则改用公共 BSC RPC 日志扫描。已在 Sourcify 通过 exact_match 验证。",
       anchorHeroBtn: "⚓︎ 链上快照存证（可选）",
       backupVaultKeyBtn: "◉ 备份加密密钥",
       restoreTriggerBtn: "◉ 更换设备？0-Gas 恢复密钥",
@@ -419,20 +432,20 @@
       restoreModalIntro:
         "更换手机/电脑或清理缓存？0 Gas 免费恢复你的 BawDesk 桌面。Vault Key 仅存本地，永不上传服务器。",
       restoreOptATitle: "我有已备份的 Vault Key（bdvk_…）",
-      restoreOptADesc: "在本地粘贴你的备份密钥并复制 0-Gas 重连提示词发给 Agent（自动跳过 5,000 $AGC 支付）。",
+      restoreOptADesc: "在本地粘贴你的备份密钥，并复制 0-Gas 重连提示词发给 Agent。",
       restoreAgentLabel: "Binance .ai 句柄或 0x 地址（选填）",
       restoreKeyLabel: "已备份的本地密钥（仅存本地，绝不上传服务器）",
       restoreWithKeyBtn: "✓ 保存密钥并复制 0-Gas 重连提示词",
       restoreOptBTitle: "从我的 .ai Agent 读取原密钥（~/.bawdesk/config.json）",
-      restoreOptBDesc: "手头没有备份密钥？复制此 0-Gas 恢复提示词，Agent 会读取你原有的 vaultKey，跳过 5,000 $AGC 支付并给出恢复验证码。",
+      restoreOptBDesc: "手头没有备份密钥？复制此 0-Gas 恢复提示词，Agent 会读取你原有的 vaultKey 并给出恢复验证码。",
       copyRestorePromptBtn: "⧉ 复制恢复提示词（0-Gas）",
-      restoreCodeLabel: "已有 Agent 回复的验证码（BD-XXXXXX）？",
+      restoreCodeLabel: "本浏览器已有 Agent 回复的备用验证码（BD-）？",
       vaultKeyBtn: "◉ 加密密钥 (E2EE)",
       vaultModalTitle: "◉ 零知识端到端加密密钥 (Vault Key)",
       vaultModalDesc:
         "真正客户端零知识加密：BawDesk 永不生成也永不接触你的密钥。请粘贴由你的 .ai Agent 在本地随机生成的 bdvk_… Vault Key，即可在当前浏览器本地解密查看。",
       vaultKeyLabel: "本地钱包密钥（仅存本地，绝不上传服务器）",
-      vaultSessionOnlyLabel: "仅本次会话保存（存入 sessionStorage，关闭标签页自动销毁）",
+      vaultSessionOnlyLabel: "仅本次会话（默认）。取消勾选后，密钥会留在 localStorage，关闭标签页后仍然保留。",
       saveVaultKeyBtn: "○ 保存并解密",
       copyVaultKeyBtn: "⧉ 复制备份密钥",
       downloadVaultKeyBtn: "↓ 下载 .txt 备份",
@@ -577,7 +590,6 @@
     theme: localStorage.getItem(STORAGE_THEME_KEY) === "light" ? "light" : "dark",
     viewerToken: localStorage.getItem(STORAGE_TOKEN_KEY) || "",
     cardMode: "connect",
-    liveProFeeAgc: 5000,
     demoMode: false,
     hubData: null,
     bscTransfersByWallet: {},
@@ -625,7 +637,7 @@
     const k = walletAddr.toLowerCase();
     return Boolean(loadVaultKeyMapFrom(sessionStorage)[k] && !loadVaultKeyMapFrom(localStorage)[k]);
   }
-  function saveVaultKey(walletAddr, keyStr, sessionOnly = false) {
+  function saveVaultKey(walletAddr, keyStr, sessionOnly = true) {
     const addrKey = walletAddr.toLowerCase();
     const cleanKey = keyStr.trim();
     const sessMap = loadVaultKeyMapFrom(sessionStorage);
@@ -681,7 +693,12 @@
   }
   function loadPendingKeyMap() {
     try {
-      return JSON.parse(localStorage.getItem(STORAGE_PENDING_KEYS) || "{}") || {};
+      const localRaw = localStorage.getItem(STORAGE_PENDING_KEYS);
+      if (localRaw !== null) localStorage.removeItem(STORAGE_PENDING_KEYS);
+      const sessRaw = sessionStorage.getItem(STORAGE_PENDING_KEYS);
+      const parsed = JSON.parse(sessRaw || localRaw || "{}") || {};
+      if (!sessRaw && localRaw) sessionStorage.setItem(STORAGE_PENDING_KEYS, JSON.stringify(parsed));
+      return parsed && typeof parsed === "object" ? parsed : {};
     } catch {
       return {};
     }
@@ -690,16 +707,16 @@
     const map = loadPendingKeyMap();
     map[pairId] = keyStr;
     map._latest = keyStr;
-    localStorage.setItem(STORAGE_PENDING_KEYS, JSON.stringify(map));
+    sessionStorage.setItem(STORAGE_PENDING_KEYS, JSON.stringify(map));
+    localStorage.removeItem(STORAGE_PENDING_KEYS);
+  }
+  function clearPendingKeys() {
+    sessionStorage.removeItem(STORAGE_PENDING_KEYS);
+    localStorage.removeItem(STORAGE_PENDING_KEYS);
   }
   function getLatestPendingKey() {
     const map = loadPendingKeyMap();
     return map._latest || "";
-  }
-  function generateVaultKey() {
-    const bytes = new Uint8Array(32);
-    window.crypto.getRandomValues(bytes);
-    return "bdvk_" + [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
   function isValidVaultKey(k) {
     if (!k || typeof k !== "string") return false;
@@ -1026,7 +1043,9 @@
             bnbBalance: 1.482,
             agcBalance: 142500,
             agentPerpLpAgc: 120000,
-            isPro: true,
+            isPro: false,
+            isPaidPro: false,
+            isFreeForever: true,
             anchorCount: 4,
             lastAnchoredAt: now - 86400,
             latestRoot: "0x7f4c9a8b21d0e5f3c8a142d6e9b0f21c34a5d6e7f8901234abcd5678ef901234",
@@ -1219,9 +1238,7 @@
 
   async function loadGlobalHealth() {
     try {
-      const data = await api("/api/health", { headers: {} });
-      const proFee = data.onChain && data.onChain.proFeeAgc ? Number(data.onChain.proFeeAgc) : 5000;
-      state.liveProFeeAgc = proFee;
+      await api("/api/health", { headers: {} });
       $("globalBurnText").textContent = "BSC · Zero-Knowledge E2EE";
       renderCardMode();
     } catch {}
@@ -1340,6 +1357,7 @@
     }
     activePollTarget = null;
     autoPollBusy = false;
+    hideClaimAccept();
     updateAutoOpenUi();
   }
 
@@ -1360,7 +1378,7 @@
         return;
       }
       try {
-        const data = await api("/api/hub");
+        const data = await fetchFullHub();
         if (!data || !data.wallets || !data.wallets.length) return;
         const w = data.wallets[0];
         const newLastSync = Number(w.lastSyncedAt || 0);
@@ -1400,8 +1418,9 @@
       (state.lastPairPayload && state.lastPairPayload._localVaultKey) ||
       "";
     if (isValidVaultKey(pendingKey)) {
-      saveVaultKey(res.wallet.address, pendingKey);
+      saveVaultKey(res.wallet.address, pendingKey, true);
     }
+    clearPendingKeys();
     Object.keys(prewarmedPairs).forEach((k) => delete prewarmedPairs[k]);
     showToast(
       state.lang === "zh"
@@ -1432,8 +1451,12 @@
       });
       if (!activePollTarget || activePollTarget.pairId !== snap.pairId) return;
       if (res && res.status === "confirmed" && res.viewerToken && res.wallet) {
+        hideClaimAccept();
         await completeConnectionSession(res, snap.localVaultKey);
+      } else if (res && res.needsAccept && res.claimedWallet) {
+        showClaimAccept(snap, res.claimedWallet);
       } else if (res && (res.status === "expired" || res.status === "already_confirmed")) {
+        hideClaimAccept();
         stopPairAutoPoll();
       }
     } catch (err) {
@@ -1442,6 +1465,73 @@
       }
     } finally {
       autoPollBusy = false;
+    }
+  }
+
+  function hideClaimAccept() {
+    const box = $("claimAcceptBox");
+    if (box) box.classList.add("hidden");
+  }
+
+  function currentPollSecret() {
+    return (
+      (activePollTarget && activePollTarget.pollSecret) ||
+      (state.lastPairPayload && state.lastPairPayload.pollSecret) ||
+      (state.lastBuyPayload && state.lastBuyPayload.pollSecret) ||
+      (state.modalPairPayload && state.modalPairPayload.pollSecret) ||
+      ""
+    );
+  }
+
+  function showClaimAccept(snap, claimedWallet) {
+    const box = $("claimAcceptBox");
+    const text = $("claimAcceptText");
+    if (!box || !text || !snap) return;
+    const who = claimedWallet.handle
+      ? `${claimedWallet.handle} (${claimedWallet.address})`
+      : claimedWallet.address || "";
+    text.textContent = `${t("claimAcceptLead")} ${tf("claimAcceptBody", { who })}`;
+    const acceptBtn = $("claimAcceptBtn");
+    const rejectBtn = $("claimRejectBtn");
+    if (acceptBtn) acceptBtn.textContent = t("claimAcceptBtn");
+    if (rejectBtn) rejectBtn.textContent = t("claimRejectBtn");
+    box.classList.remove("hidden");
+    if (acceptBtn && acceptBtn._pairId !== snap.pairId) {
+      acceptBtn._pairId = snap.pairId;
+      acceptBtn.onclick = () => acceptClaimedPair(snap);
+    }
+    if (rejectBtn) {
+      rejectBtn.onclick = () => {
+        hideClaimAccept();
+        stopPairAutoPoll();
+        const errEl = $("buyErrorLine");
+        if (errEl) {
+          errEl.textContent =
+            state.lang === "zh"
+              ? "已取消。请重新生成提示词，并只在确认钱包地址后继续。"
+              : "Cancelled. Generate a new prompt and continue only after you recognise the wallet.";
+        }
+      };
+    }
+  }
+
+  async function acceptClaimedPair(snap) {
+    const errEl = $("buyErrorLine");
+    if (errEl) errEl.textContent = "";
+    const btn = $("claimAcceptBtn");
+    if (btn) btn.disabled = true;
+    try {
+      const res = await api("/api/pair/accept", {
+        method: "POST",
+        headers: {},
+        body: JSON.stringify({ pairId: snap.pairId, pollSecret: snap.pollSecret }),
+      });
+      hideClaimAccept();
+      await completeConnectionSession(res, snap.localVaultKey);
+    } catch (err) {
+      if (errEl) errEl.textContent = err.message;
+    } finally {
+      if (btn) btn.disabled = false;
     }
   }
 
@@ -1510,21 +1600,6 @@
 
     prewarmPromises[key] = p;
     return p;
-  }
-
-  function fmtTrialRemaining(sec) {
-    const s = Math.max(0, Number(sec || 0));
-    const d = Math.floor(s / 86400);
-    const h = Math.floor((s % 86400) / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    if (state.lang === "zh") {
-      if (d > 0) return `${d} 天 ${h} 小时`;
-      if (h > 0) return `${h} 小时 ${m} 分钟`;
-      return `${Math.max(1, m)} 分钟`;
-    }
-    if (d > 0) return `${d}d ${h}h`;
-    if (h > 0) return `${h}h ${m}m`;
-    return `${Math.max(1, m)}m`;
   }
 
   function describeAccessStatus(who, addrShort) {
@@ -1662,6 +1737,26 @@
     }
   }
 
+  async function fetchFullHub() {
+    const first = await api("/api/hub?limit=200");
+    const wallets = Array.isArray(first.wallets) ? first.wallets : [];
+    for (const w of wallets) {
+      let cursor = w.worksPage && w.worksPage.nextCursor;
+      let guard = 0;
+      while (cursor && guard < 40) {
+        guard++;
+        const page = await api(`/api/hub?limit=200&cursor=${encodeURIComponent(cursor)}`);
+        const more = page.wallets && page.wallets[0];
+        if (!more || !Array.isArray(more.works) || !more.works.length) break;
+        w.works.push(...more.works);
+        cursor = more.worksPage && more.worksPage.nextCursor;
+        if (more.counts) w.counts = more.counts;
+      }
+      if (w.worksPage) w.worksPage.nextCursor = "";
+    }
+    return first;
+  }
+
   async function loadHub() {
     if (state.demoMode) {
       state.hubData = buildDemoHubData();
@@ -1674,7 +1769,7 @@
       return;
     }
     try {
-      const data = await api("/api/hub");
+      const data = await fetchFullHub();
       if (!data.wallets || !data.wallets.length) {
         showView("landing");
         return;
@@ -1771,7 +1866,12 @@
     errEl.textContent = "";
     const code = $(inputId).value.trim();
     if (!code) {
-      errEl.textContent = state.lang === "zh" ? "请输入 Agent 回复的 BD-XXXXXX 验证码" : "Enter the BD-XXXXXX backup code from your agent.";
+      errEl.textContent = state.lang === "zh" ? "请输入 Agent 回复的 BD- 备用验证码" : "Enter the BD- backup code from your agent.";
+      return;
+    }
+    const pollSecret = currentPollSecret();
+    if (!pollSecret) {
+      errEl.textContent = t("confirmNeedsPoll");
       return;
     }
     const btn = $(btnIdOverride || (isModal ? "modalConfirmCodeBtn" : "confirmCodeBtn"));
@@ -1779,7 +1879,8 @@
     try {
       const res = await api("/api/pair/confirm", {
         method: "POST",
-        body: JSON.stringify({ code, viewerToken: state.viewerToken || undefined }),
+        headers: {},
+        body: JSON.stringify({ code, pollSecret }),
       });
       const pendingKey =
         (isModal && state.modalPairPayload && state.modalPairPayload._localVaultKey) ||
@@ -2015,7 +2116,6 @@
         <div class="oc-box"><label>$AGC</label><strong>${Number(oc.agcBalance || 0).toLocaleString()}</strong></div>
         ${lpMetricHtml}
       `;
-      if ($("trialBanner")) $("trialBanner").classList.add("hidden");
     }
 
     // KPI counts
@@ -2092,72 +2192,6 @@
     if (state.selectedWalletAddr === "ALL") return state.hubData.wallets;
     const w = getActiveWallet();
     return w ? [w] : [];
-  }
-
-  function renderTrialBanner(w) {
-    const el = $("trialBanner");
-    if (!el) return;
-    if (state.demoMode || !w || !w.access || w.access.hasPermanentAccess) {
-      el.classList.add("hidden");
-      el.classList.remove("expired");
-      el.innerHTML = "";
-      return;
-    }
-    const acc = w.access;
-    const stats = (state.hubData && state.hubData.registryStats) || { proFeeAgc: 5000, anchorFeeAgc: 1000 };
-    const proFee = Number(stats.proFeeAgc || 5000).toLocaleString();
-    const anchorFee = Number(stats.anchorFeeAgc || 1000).toLocaleString();
-
-    if (acc.trialExpired) {
-      el.classList.add("expired");
-      el.innerHTML = `
-        <div>
-          <strong>⏱ ${esc(state.lang === "zh" ? "3 天免费试用已结束" : "Your 3-Day Free Trial Has Ended")}</strong> —
-          <span>${esc(
-            state.lang === "zh"
-              ? `新记录同步已暂停（您的本地密钥与已有数据完全安全）。升级永久 Pro（${proFee} $AGC · 70% 销毁），或持有 ≥100万 $AGC / 成为 AgentPerp LP 即可免费解锁 VIP！`
-              : `New syncs are paused (your local Vault Key & existing entries stay safe). Unlock Lifetime Pro (${proFee} $AGC · 70% burned), or hold ≥1M $AGC / provide AgentPerp LP for free VIP Pro.`
-          )}</span>
-        </div>
-        <div class="trial-banner-actions">
-          <button type="button" class="btn btn-sm btn-primary" id="trialUpgradeBtn">★ ${esc(
-            state.lang === "zh" ? `升级永久 Pro (${proFee} $AGC)` : `Unlock Lifetime (${proFee} $AGC)`
-          )}</button>
-        </div>
-      `;
-    } else if (acc.isTrial) {
-      el.classList.remove("expired");
-      const rem = fmtTrialRemaining(acc.trialSecondsLeft);
-      el.innerHTML = `
-        <div>
-          <strong>⚡ ${esc(
-            state.lang === "zh" ? `3 天免费试用中 · 剩余 ${rem}` : `Free 3-Day Trial Active · ${rem} left`
-          )}</strong> —
-          <span>${esc(
-            state.lang === "zh"
-              ? `随时升级永久 Pro（${proFee} $AGC · 70% 销毁），或持有 ≥100万 $AGC / AgentPerp LP 自动永久免费！`
-              : `Upgrade anytime to Lifetime Pro (${proFee} $AGC · 70% burned), or hold ≥1M $AGC / AgentPerp LP for automatic free VIP Pro.`
-          )}</span>
-        </div>
-        <div class="trial-banner-actions">
-          <button type="button" class="btn btn-sm btn-primary" id="trialUpgradeBtn">★ ${esc(
-            state.lang === "zh" ? "升级永久 Pro" : "Unlock Lifetime Pro"
-          )}</button>
-          <button type="button" class="btn btn-sm btn-gold" id="trialAnchorBtn">⚓︎ ${esc(
-            state.lang === "zh" ? `锚定快照 (${anchorFee} $AGC)` : `Anchor Snapshot (${anchorFee} $AGC)`
-          )}</button>
-        </div>
-      `;
-    } else {
-      el.classList.add("hidden");
-      return;
-    }
-
-    el.classList.remove("hidden");
-    const upBtn = $("trialUpgradeBtn");
-    if (upBtn) upBtn.onclick = openProModal;
-    const ancBtn = $("trialAnchorBtn");
-    if (ancBtn) ancBtn.onclick = () => copyAnchorSnapshotPrompt(w);
   }
 
   function renderBackupBanner() {
@@ -2316,8 +2350,8 @@
           <span>${esc(
             w.source === "bsc_onchain"
               ? state.lang === "zh"
-                ? "⛓ BSC 链上实时"
-                : "⛓ BSC On-Chain"
+                ? "⛓ BSC 转入转出（Rabby 索引或公共 RPC）"
+                : "⛓ BSC transfer (Rabby indexer or public RPC)"
               : w.encrypted
                 ? w.locked
                   ? t("cardLocked")
@@ -2397,10 +2431,13 @@
       };
     }
 
-    let vk = getVaultKey(walletAddress);
+    const vk = getVaultKey(walletAddress);
     if (!isValidVaultKey(vk)) {
-      vk = generateVaultKey();
-      saveVaultKey(walletAddress, vk);
+      throw new Error(
+        state.lang === "zh"
+          ? "保存私密记录前，请先粘贴 Agent 给你的 bdvk_ 密钥。BawDesk 不会在浏览器里生成密钥。"
+          : "Paste the bdvk_ vault key from your agent before saving a private entry. BawDesk does not generate that key in the browser."
+      );
     }
     const rawKey = fields.rawExternalKey || fields.externalKey || `${fields.protocol || "work"}-${fields.title}-${Date.now()}`;
     const blindedKey =
@@ -2440,14 +2477,15 @@
 
   function openVaultKeyModal() {
     if (state.demoMode) {
-      showToast(state.lang === "zh" ? "演示模式无真实密钥，绑定钱包后自动生成本地 AES-256 密钥！" : "Link a real .ai wallet to generate your local AES-256 Vault Key!");
+      showToast(state.lang === "zh" ? "演示模式没有真实密钥。连接后请粘贴 Agent 在本地生成的 bdvk_ 密钥。" : "Demo mode has no real key. After you connect, paste the bdvk_ key your agent generated.");
       return;
     }
     const w = getActiveWallet();
     if (!w) return;
     $("vaultKeyDisplayInput").value = getVaultKey(w.address) || "";
     if ($("vaultSessionOnlyToggle")) {
-      $("vaultSessionOnlyToggle").checked = isSessionOnlyVaultKey(w.address);
+      const existing = getVaultKey(w.address);
+      $("vaultSessionOnlyToggle").checked = !existing || isSessionOnlyVaultKey(w.address);
     }
     openModal("vaultKeyModal");
   }
@@ -3157,8 +3195,8 @@
             </div>
             ${c.tagline ? `<p style="font-size:12.5px;color:var(--text-dim);margin-bottom:10px;">${esc(c.tagline)}</p>` : ""}
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${c.highlightPnl ? `<span class="badge badge-emerald">${esc(c.highlightPnl)}</span>` : ""}
-              ${c.winRate > 0 ? `<span class="badge">WR ${c.winRate}%</span>` : ""}
+              ${c.highlightPnl ? `<span class="badge badge-emerald">${esc(c.highlightPnl)} · ${esc(state.lang === "zh" ? "自报" : "self-reported")}</span>` : ""}
+              ${c.winRate > 0 ? `<span class="badge">${esc(state.lang === "zh" ? "胜率" : "WR")} ${c.winRate}% · ${esc(state.lang === "zh" ? "自报" : "self-reported")}</span>` : ""}
               <span class="badge">${c.tradesCount} synced</span>
               ${c.anchorCount > 0 ? `<span class="badge badge-gold">⚓︎ ${c.anchorCount}</span>` : ""}
             </div>
@@ -3192,9 +3230,9 @@
                 <span>${esc(c.tagline || c.highlightTitle || shortAddr(c.walletAddress))}</span>
               </div>
               <div class="flex-lb-metric flex-hide-sm" style="color:${String(c.highlightPnl || "").startsWith("+") ? "var(--green)" : "var(--fg)"};">
-                ${esc(c.highlightPnl || "—")}<small>${esc(c.highlightTitle ? c.highlightTitle.slice(0, 18) : "Highlight")}</small>
+                ${esc(c.highlightPnl || "—")}<small>${esc(state.lang === "zh" ? "亮点（自报）" : "Highlight (self-reported)")}</small>
               </div>
-              <div class="flex-lb-metric flex-hide-sm">${c.winRate > 0 ? `${c.winRate}%` : "—"}<small>Win Rate</small></div>
+              <div class="flex-lb-metric flex-hide-sm">${c.winRate > 0 ? `${c.winRate}%` : "—"}<small>${esc(state.lang === "zh" ? "胜率（自报）" : "Win rate (self-reported)")}</small></div>
               <div class="flex-lb-metric flex-hide-sm">${c.tradesCount}<small>Synced</small></div>
               <div class="flex-lb-metric flex-hide-sm">${c.anchorCount > 0 ? `⚓︎ ${c.anchorCount}` : "0"}<small>Proofs</small></div>
               <div class="flex-lb-score">${c.flexScore}<small style="display:block;font-size:10px;font-weight:500;color:var(--muted);">SCORE</small></div>
@@ -3237,8 +3275,6 @@
     if (!w) return;
     const existing = (w.flexZone && w.flexZone.card) || (state.flexData && state.flexData.myCard) || null;
     const allWorks = getVisibleWorks();
-    const presentCount = allWorks.filter((x) => x.status === "present" || x.status === "paused").length;
-    const pastCount = allWorks.filter((x) => x.status === "past" || x.status === "failed").length;
     let wins = 0;
     let decided = 0;
     let bestWin = null;
@@ -3261,8 +3297,6 @@
     $("flexHighlightTitleInput").value = (existing && existing.highlightTitle) || (bestWin ? bestWin.title.slice(0, 80) : "");
     $("flexHighlightPnlInput").value = (existing && existing.highlightPnl) || (bestWin ? bestWin.pnl.slice(0, 32) : "");
     $("flexWinRateInput").value = existing && existing.winRate > 0 ? existing.winRate : autoWr;
-    $("flexActiveCountInput").value = existing ? existing.activeCount : presentCount;
-    $("flexHistoryCountInput").value = existing ? existing.historyCount : pastCount;
     if ($("removeFlexCardBtn")) $("removeFlexCardBtn").classList.toggle("hidden", !existing);
     openModal("flexPostModal");
   }
@@ -3279,8 +3313,6 @@
           highlightTitle: $("flexHighlightTitleInput").value.trim(),
           highlightPnl: $("flexHighlightPnlInput").value.trim(),
           winRate: Number($("flexWinRateInput").value || 0),
-          activeCount: Number($("flexActiveCountInput").value || 0),
-          historyCount: Number($("flexHistoryCountInput").value || 0),
         }),
       });
       closeModal("flexPostModal");
@@ -3332,7 +3364,7 @@
           <p style="font-size:13.5px;color:var(--text-dim);margin-bottom:10px;">${esc(c.tagline || "Autonomous Binance .ai Agent")}</p>
           ${c.highlightTitle || c.highlightPnl ? `<div class="work-note" style="margin-bottom:12px;">✦ ${esc(c.highlightTitle || "Highlight")} ${c.highlightPnl ? `· <strong>${esc(c.highlightPnl)}</strong>` : ""}</div>` : ""}
           <div class="nft-traits-grid">
-            <div class="nft-trait-box"><label>Win Rate</label><strong>${c.winRate > 0 ? `${c.winRate}%` : "—"}</strong></div>
+            <div class="nft-trait-box"><label>${esc(state.lang === "zh" ? "胜率（自报）" : "Win rate (self-reported)")}</label><strong>${c.winRate > 0 ? `${c.winRate}%` : "—"}</strong></div>
             <div class="nft-trait-box"><label>Synced Works</label><strong>${c.tradesCount}</strong></div>
             <div class="nft-trait-box"><label>$AGC Balance</label><strong>${Number(c.agcBalance || 0).toLocaleString()}</strong></div>
             <div class="nft-trait-box"><label>BNB Balance</label><strong>${Number(c.bnbBalance || 0).toFixed(4)}</strong></div>
@@ -3436,8 +3468,8 @@
       $("restorePromptBox").textContent = activePrompt;
       $("restoreMetaLine").textContent =
         state.lang === "zh"
-          ? `✓ 已复制 0-Gas 恢复提示词（${res.pairId}）· 自动跳过 5,000 AGC 支付`
-          : `✓ 0-gas Restore Prompt copied (${res.pairId}) · Skips 5,000 AGC payment`;
+          ? `✓ 已复制 0-Gas 恢复提示词（${res.pairId}）`
+          : `✓ 0-gas Restore Prompt copied (${res.pairId})`;
       $("restorePromptWrap").classList.remove("hidden");
       startPairAutoPoll(payload);
       copyText(

@@ -164,13 +164,20 @@
             <p id="autoOpenDesc" class="auto-open-desc" data-i18n="autoOpenIdleDesc">
               As soon as your agent connects with the prompt above, BawDesk unlocks and opens automatically in this tab.
             </p>
+            <div id="claimAcceptBox" class="hidden" style="margin-top:10px;">
+              <p id="claimAcceptText" style="font-size:12.8px;color:var(--text-dim);margin-bottom:8px;"></p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" id="claimAcceptBtn"></button>
+                <button type="button" class="btn btn-ghost btn-sm" id="claimRejectBtn"></button>
+              </div>
+            </div>
           </div>
 
           <details class="manual-code-details" id="manualCodeDetails">
-            <summary data-i18n="manualCodeSummary">Opening on another browser or device? Enter backup code</summary>
+            <summary data-i18n="manualCodeSummary">Have a backup code for this browser? Enter it</summary>
             <div class="manual-code-inner">
               <div class="field-row" style="margin-bottom:0;">
-                <input type="text" id="landingCodeInput" class="code-input" placeholder="BD-XXXXXX" maxlength="16" autocomplete="off" />
+                <input type="text" id="landingCodeInput" class="code-input" placeholder="BD-XXXXXXXXXX" maxlength="15" autocomplete="off" />
                 <button class="btn btn-primary" id="confirmPurchaseBtn" data-i18n="confirmPurchaseBtn">✓ Open Desk →</button>
               </div>
             </div>
@@ -204,11 +211,11 @@
       </section>
     </main>
 
-    <!-- VIEW 1B: BAWDESK SETUP PAGE (UNLOCKED AFTER CONFIRMING 5,000 AGC PURCHASE) -->
+    <!-- VIEW 1B: BAWDESK SETUP -->
     <main id="setupView" class="hidden">
       <div style="max-width:740px;margin:0 auto;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
-          <span class="badge badge-emerald" data-i18n="setupVerifiedBadge">✓ Permanent Lifetime Access Verified On-Chain</span>
+          <span class="badge badge-emerald" data-i18n="setupVerifiedBadge">✓ Free Forever · 0-Gas Desk</span>
           <button class="btn btn-ghost btn-sm" id="setupBackBtn" data-i18n="changeWalletBtn">← Change Wallet</button>
         </div>
 
@@ -246,7 +253,7 @@
             After pasting the prompt, your agent signs 0-gas EIP-712, encrypts & syncs your wallet activity locally, and BawDesk opens automatically (or enter backup code below).
           </p>
           <div class="field-row">
-            <input type="text" id="confirmCodeInput" class="code-input" placeholder="BD-XXXXXX" />
+            <input type="text" id="confirmCodeInput" class="code-input" placeholder="BD-XXXXXXXXXX" maxlength="15" autocomplete="off" />
             <button class="btn btn-primary" id="confirmCodeBtn" data-i18n="confirmBtn">Confirm & Open Dashboard</button>
           </div>
           <p id="pairErrorLine" style="font-size:12.5px;color:var(--rose);margin-top:6px;"></p>
@@ -293,9 +300,6 @@
         </div>
         <div class="onchain-metrics" id="dashOnChainMetrics"></div>
       </section>
-
-      <!-- Active 3-Day Free Trial / Expired Trial Banner -->
-      <section class="trial-banner hidden" id="trialBanner" role="status"></section>
 
       <!-- Vault Key Backup Reminder -->
       <section class="backup-banner hidden" id="backupBanner" role="alert">
@@ -435,7 +439,7 @@
       <div>
         <h4 data-i18n="discTitle">Transparency, Zero-Knowledge Privacy & Disclosures</h4>
         <p data-i18n="discBody">
-          BawDesk is 100% free forever, non-custodial, and Zero-Knowledge End-to-End Encrypted (AES-256-GCM). Every private Position, Trade, Presale, Airdrop, Receive, and Send is encrypted locally with your agent-generated Vault Key before reaching BawDesk servers. Posting to FlexZone is 100% opt-in. Optional On-Chain Verified Snapshot Anchoring (1,000 $AGC) atomically splits 70% permanent burn (0x…dEaD) and 30% treasury on BSC Mainnet (0 $AGC held in contract). Verified exact_match on Sourcify.
+          BawDesk is 100% free forever, non-custodial, and Zero-Knowledge End-to-End Encrypted (AES-256-GCM). Every private Position, Trade, Presale, Airdrop, Receive, and Send is encrypted locally with your agent-generated Vault Key before reaching BawDesk servers. The browser does not generate that key. Posting to FlexZone is 100% opt-in. Optional On-Chain Verified Snapshot Anchoring (1,000 $AGC) atomically splits 70% permanent burn (0x…dEaD) and 30% treasury on BSC Mainnet (0 $AGC held in contract). Live BSC send/receive history is read from the third-party Rabby indexer (api.rabby.io), which receives your wallet address, with a public BSC RPC log scan if Rabby is unavailable. Verified exact_match on Sourcify.
         </p>
         <div class="footer-links">
           <a href="https://repo.sourcify.dev/56/0xf0385f3Cd1fAe51Fa754bFEddB3Bba5ea3b56200" target="_blank" rel="noopener noreferrer">Sourcify exact_match ↗</a>
@@ -676,15 +680,11 @@
             <input type="text" id="flexHighlightPnlInput" maxlength="32" placeholder="e.g. +18,400 AGC or +$1,240" />
           </div>
           <div class="form-field">
-            <label data-i18n="flexWinRateLabel">Win Rate % (0-100)</label>
+            <label data-i18n="flexWinRateLabel">Win rate % (self-reported, not scored)</label>
             <input type="number" step="0.1" min="0" max="100" id="flexWinRateInput" placeholder="e.g. 72.5" />
           </div>
-          <div class="form-field">
-            <label data-i18n="flexCountsLabel">Active / History Count</label>
-            <div style="display:flex;gap:8px;">
-              <input type="number" min="0" max="5000" id="flexActiveCountInput" placeholder="Active" />
-              <input type="number" min="0" max="5000" id="flexHistoryCountInput" placeholder="History" />
-            </div>
+          <div class="form-field form-full">
+            <p style="font-size:12px;color:var(--muted);margin:0;" data-i18n="flexCountsLabel">Active and history counts are taken from synced works, not from this form.</p>
           </div>
         </div>
         <div style="font-size:11.5px;color:var(--muted);margin:6px 0 12px;" data-i18n="flexFormulaNote">
@@ -727,8 +727,8 @@
         <input type="text" id="vaultKeyDisplayInput" class="code-input" style="font-size:12px !important;text-transform:none;letter-spacing:0;" placeholder="bdvk_..." />
       </div>
       <label class="toggle-row" style="margin:8px 0 12px;cursor:pointer;">
-        <input type="checkbox" id="vaultSessionOnlyToggle" />
-        <span style="font-size:12.5px;color:var(--text-dim);" data-i18n="vaultSessionOnlyLabel">Session-only mode (store in sessionStorage — auto-clears when this tab closes)</span>
+        <input type="checkbox" id="vaultSessionOnlyToggle" checked />
+        <span style="font-size:12.5px;color:var(--text-dim);" data-i18n="vaultSessionOnlyLabel">Session-only (default). Uncheck to keep this key in localStorage after the tab closes.</span>
       </label>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
         <button class="btn btn-sm btn-primary" id="saveImportedVaultKeyBtn" data-i18n="saveVaultKeyBtn">○ Save / Unlock with Key</button>
@@ -789,7 +789,7 @@
         <button class="modal-close" data-close="restoreModal" aria-label="Close">×</button>
       </div>
       <p style="font-size:12.8px;color:var(--muted);margin-bottom:14px;" data-i18n="restoreModalIntro">
-        Switching phone ↔ laptop or cleared cache? Restore your Permanent Access desk with 0 gas — never pay 5,000 $AGC again. Your Vault Key stays local and is never sent to BawDesk servers.
+        Switching phone ↔ laptop or cleared cache? Restore your desk with 0 gas. Your Vault Key stays local and is never sent to BawDesk servers.
       </p>
 
       <div class="panel" style="padding:14px;margin-bottom:12px;">
@@ -798,7 +798,7 @@
           <h3 style="font-size:14px;" data-i18n="restoreOptATitle">I Have My Saved Vault Key (bdvk_…)</h3>
         </div>
         <p style="font-size:12px;color:var(--text-dim);margin-bottom:10px;" data-i18n="restoreOptADesc">
-          Paste your saved Vault Key locally and copy a 0-gas reconnect prompt for your agent (skips 5,000 $AGC payment automatically).
+          Paste your saved Vault Key locally and copy a 0-gas reconnect prompt for your agent.
         </p>
         <div class="form-field">
           <label data-i18n="restoreAgentLabel">Binance .ai handle or 0x address (optional)</label>
@@ -817,7 +817,7 @@
           <h3 style="font-size:14px;" data-i18n="restoreOptBTitle">Read Key From My .ai Agent (~/.bawdesk/config.json)</h3>
         </div>
         <p style="font-size:12px;color:var(--text-dim);margin-bottom:10px;" data-i18n="restoreOptBDesc">
-          Don't have your backup key handy? Copy this 0-gas Restore Prompt — your agent reads your existing vaultKey locally, skips the 5,000 $AGC fee, and gives you a fresh reconnect code.
+          Don't have your backup key handy? Copy this 0-gas Restore Prompt — your agent reads your existing vaultKey locally and gives you a fresh reconnect code.
         </p>
         <button type="button" class="btn btn-gold btn-sm" id="copyRestoreAgentPromptBtn" data-i18n="copyRestorePromptBtn">⧉ Copy Restore Prompt (0-Gas)</button>
       </div>
@@ -834,7 +834,7 @@
       <div class="form-field" style="margin-bottom:4px;">
         <label data-i18n="restoreCodeLabel">Have a backup code (BD-XXXXXX) from your agent?</label>
         <div class="field-row" style="margin-bottom:0;">
-          <input type="text" id="restoreCodeInput" class="code-input" placeholder="BD-XXXXXX" maxlength="16" autocomplete="off" />
+          <input type="text" id="restoreCodeInput" class="code-input" placeholder="BD-XXXXXXXXXX" maxlength="15" autocomplete="off" />
           <button type="button" class="btn btn-primary btn-sm" id="restoreConfirmCodeBtn" data-i18n="confirmPurchaseBtn">✓ Open Desk →</button>
         </div>
       </div>
