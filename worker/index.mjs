@@ -989,8 +989,10 @@ async function getSessionFromReq(env, request) {
   const nowSec = Math.floor(Date.now() / 1000);
   const lastActive = Number(row.last_seen_at || row.created_at || 0);
   if (lastActive > 0 && nowSec - lastActive > SESSION_TTL_SEC) {
-    await env.DB.prepare("DELETE FROM session_wallets WHERE session_id = ?").bind(row.session_id).run();
-    await env.DB.prepare("DELETE FROM sessions WHERE session_id = ?").bind(row.session_id).run();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM session_wallets WHERE session_id = ?").bind(row.session_id),
+      env.DB.prepare("DELETE FROM sessions WHERE session_id = ?").bind(row.session_id),
+    ]);
     return null;
   }
   await env.DB.prepare("UPDATE sessions SET last_seen_at = ? WHERE session_id = ?")
@@ -1294,24 +1296,29 @@ async function normalizeWorkInput(item, nowSec) {
   };
 }
 
-async function upsertWorkItem(env, walletAddress, norm, source, nowSec) {
-  const existing = await env.DB.prepare(
-    "SELECT id, status, status_note, started_at, encrypted, ciphertext FROM works WHERE wallet_address = ? AND external_key = ?"
-  )
-    .bind(walletAddress, norm.externalKey)
-    .first();
+const D1_BATCH_CHUNK = 80;
 
+async function runDbBatch(env, stmts) {
+  for (let i = 0; i < stmts.length; i += D1_BATCH_CHUNK) {
+    const slice = stmts.slice(i, i + D1_BATCH_CHUNK);
+    if (slice.length === 1) await slice[0].run();
+    else await env.DB.batch(slice);
+  }
+}
+
+function workWriteStatements(env, walletAddress, norm, source, nowSec, existing) {
+  const stmts = [];
   if (existing) {
     const finalStarted = Number(existing.started_at || norm.startedAt);
-    await env.DB.prepare(
-      `UPDATE works SET
-         status = ?, category = ?, title = ?, summary = ?, protocol = ?, chain = ?,
-         invested_display = ?, current_value_display = ?, pnl_display = ?, pnl_pct = ?,
-         status_note = ?, tx_hashes_json = ?, links_json = ?, tags_json = ?,
-         is_public = ?, encrypted = ?, ciphertext = ?, source = ?, started_at = ?, updated_at = ?, completed_at = ?
-       WHERE id = ?`
-    )
-      .bind(
+    stmts.push(
+      env.DB.prepare(
+        `UPDATE works SET
+           status = ?, category = ?, title = ?, summary = ?, protocol = ?, chain = ?,
+           invested_display = ?, current_value_display = ?, pnl_display = ?, pnl_pct = ?,
+           status_note = ?, tx_hashes_json = ?, links_json = ?, tags_json = ?,
+           is_public = ?, encrypted = ?, ciphertext = ?, source = ?, started_at = ?, updated_at = ?, completed_at = ?
+         WHERE id = ?`
+      ).bind(
         norm.status,
         norm.category,
         norm.title,
@@ -1335,15 +1342,14 @@ async function upsertWorkItem(env, walletAddress, norm, source, nowSec) {
         norm.completedAt,
         existing.id
       )
-      .run();
+    );
 
-    // If an existing plaintext work transitions to encrypted, scrub legacy plaintext events
     if (!Number(existing.encrypted) && norm.encrypted) {
-      await env.DB.prepare(
-        "UPDATE work_events SET note = '[Encrypted]', tx_hash = '', encrypted = 1 WHERE work_id = ? AND encrypted = 0"
-      )
-        .bind(existing.id)
-        .run();
+      stmts.push(
+        env.DB.prepare(
+          "UPDATE work_events SET note = '[Encrypted]', tx_hash = '', encrypted = 1 WHERE work_id = ? AND encrypted = 0"
+        ).bind(existing.id)
+      );
     }
 
     const statusChanged = existing.status !== norm.status;
@@ -1360,10 +1366,10 @@ async function upsertWorkItem(env, walletAddress, norm, source, nowSec) {
       const evNote = norm.encrypted
         ? "[Encrypted]"
         : norm.eventNote || `Status changed from ${existing.status} to ${norm.status}`;
-      await env.DB.prepare(
-        "INSERT INTO work_events (id, work_id, wallet_address, event_type, note, tx_hash, encrypted, ciphertext, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-      )
-        .bind(
+      stmts.push(
+        env.DB.prepare(
+          "INSERT INTO work_events (id, work_id, wallet_address, event_type, note, tx_hash, encrypted, ciphertext, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        ).bind(
           "ev_" + randomHex(8),
           existing.id,
           walletAddress,
@@ -1374,20 +1380,20 @@ async function upsertWorkItem(env, walletAddress, norm, source, nowSec) {
           norm.encrypted ? norm.eventCiphertext || "" : "",
           nowSec
         )
-        .run();
+      );
     }
-    return { id: existing.id, action: "updated" };
+    return { id: existing.id, action: "updated", stmts };
   }
 
   const workId = "wrk_" + randomHex(8);
-  await env.DB.prepare(
-    `INSERT INTO works (
-      id, wallet_address, external_key, status, category, title, summary, protocol, chain,
-      invested_display, current_value_display, pnl_display, pnl_pct, status_note,
-      tx_hashes_json, links_json, tags_json, is_public, encrypted, ciphertext, source, started_at, updated_at, completed_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  )
-    .bind(
+  stmts.push(
+    env.DB.prepare(
+      `INSERT INTO works (
+        id, wallet_address, external_key, status, category, title, summary, protocol, chain,
+        invested_display, current_value_display, pnl_display, pnl_pct, status_note,
+        tx_hashes_json, links_json, tags_json, is_public, encrypted, ciphertext, source, started_at, updated_at, completed_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
       workId,
       walletAddress,
       norm.externalKey,
@@ -1413,16 +1419,16 @@ async function upsertWorkItem(env, walletAddress, norm, source, nowSec) {
       nowSec,
       norm.completedAt
     )
-    .run();
+  );
 
   const initNote = norm.encrypted
     ? "[Encrypted]"
     : norm.eventNote ||
       (norm.status === "past" ? "Synced completed work item from .ai agent." : "Synced active work item from .ai agent.");
-  await env.DB.prepare(
-    "INSERT INTO work_events (id, work_id, wallet_address, event_type, note, tx_hash, encrypted, ciphertext, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-  )
-    .bind(
+  stmts.push(
+    env.DB.prepare(
+      "INSERT INTO work_events (id, work_id, wallet_address, event_type, note, tx_hash, encrypted, ciphertext, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    ).bind(
       "ev_" + randomHex(8),
       workId,
       walletAddress,
@@ -1433,9 +1439,118 @@ async function upsertWorkItem(env, walletAddress, norm, source, nowSec) {
       norm.encrypted ? norm.eventCiphertext || "" : "",
       nowSec
     )
-    .run();
+  );
 
-  return { id: workId, action: "created" };
+  return { id: workId, action: "created", stmts };
+}
+
+async function upsertWorkItem(env, walletAddress, norm, source, nowSec) {
+  const existing = await env.DB.prepare(
+    "SELECT id, status, status_note, started_at, encrypted, ciphertext FROM works WHERE wallet_address = ? AND external_key = ?"
+  )
+    .bind(walletAddress, norm.externalKey)
+    .first();
+  const plan = workWriteStatements(env, walletAddress, norm, source, nowSec, existing);
+  await runDbBatch(env, plan.stmts);
+  return { id: plan.id, action: plan.action };
+}
+
+function parseHubWorksQuery(searchParams) {
+  const rawLimit = Number(searchParams.get("limit"));
+  const limit =
+    Number.isFinite(rawLimit) && rawLimit > 0
+      ? Math.min(HUB_WORKS_MAX_LIMIT, Math.floor(rawLimit))
+      : HUB_WORKS_DEFAULT_LIMIT;
+  const cursorRaw = String(searchParams.get("cursor") || "").trim();
+  if (!cursorRaw) return { limit, cursorUpdatedAt: null, cursorId: "" };
+  const sep = cursorRaw.lastIndexOf(":");
+  if (sep <= 0) return { error: "INVALID_CURSOR" };
+  const cursorUpdatedAt = Number(cursorRaw.slice(0, sep));
+  const cursorId = cursorRaw.slice(sep + 1);
+  if (!Number.isInteger(cursorUpdatedAt) || cursorUpdatedAt < 0 || !/^[\w.-]{1,80}$/.test(cursorId)) {
+    return { error: "INVALID_CURSOR" };
+  }
+  return { limit, cursorUpdatedAt, cursorId };
+}
+
+function safeDecodeURIComponent(value) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return null;
+  }
+}
+
+async function readHubWorksPage(env, address, page) {
+  const countRow = await env.DB.prepare(
+    `SELECT COUNT(*) AS total_c,
+            COALESCE(SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END), 0) AS present_c,
+            COALESCE(SUM(CASE WHEN status = 'past' THEN 1 ELSE 0 END), 0) AS past_c,
+            COALESCE(SUM(CASE WHEN status = 'paused' THEN 1 ELSE 0 END), 0) AS paused_c
+     FROM works WHERE wallet_address = ?`
+  )
+    .bind(address)
+    .first();
+
+  const pageRes =
+    page.cursorUpdatedAt === null
+      ? await env.DB.prepare(
+          "SELECT * FROM works WHERE wallet_address = ? ORDER BY updated_at DESC, id DESC LIMIT ?"
+        )
+          .bind(address, page.limit + 1)
+          .all()
+      : await env.DB.prepare(
+          `SELECT * FROM works WHERE wallet_address = ?
+           AND (updated_at < ? OR (updated_at = ? AND id < ?))
+           ORDER BY updated_at DESC, id DESC LIMIT ?`
+        )
+          .bind(address, page.cursorUpdatedAt, page.cursorUpdatedAt, page.cursorId, page.limit + 1)
+          .all();
+  const list = (pageRes && pageRes.results) || [];
+  const truncated = list.length > page.limit;
+  const pageRows = truncated ? list.slice(0, page.limit) : list;
+  const last = pageRows[pageRows.length - 1];
+  const nextCursor = truncated && last ? `${Number(last.updated_at || 0)}:${last.id}` : "";
+
+  let events = [];
+  if (pageRows.length) {
+    const ids = pageRows.map((r) => r.id);
+    const ev = await env.DB.prepare(
+      `SELECT * FROM work_events WHERE wallet_address = ? AND work_id IN (${ids.map(() => "?").join(",")}) ORDER BY created_at DESC LIMIT 200`
+    )
+      .bind(address, ...ids)
+      .all();
+    events = (ev && ev.results) || [];
+  }
+
+  const slim = await env.DB.prepare(
+    "SELECT external_key, status, category, title, protocol, updated_at, encrypted, ciphertext FROM works WHERE wallet_address = ?"
+  )
+    .bind(address)
+    .all();
+
+  return {
+    pageRows,
+    events,
+    nextCursor,
+    truncated,
+    counts: {
+      total: Number((countRow && countRow.total_c) || 0),
+      present: Number((countRow && countRow.present_c) || 0),
+      past: Number((countRow && countRow.past_c) || 0),
+      paused: Number((countRow && countRow.paused_c) || 0),
+    },
+    merkleWorks: ((slim && slim.results) || []).map((r) => ({
+      externalKey: r.external_key,
+      status: r.status,
+      category: r.category,
+      title: r.title,
+      protocol: r.protocol,
+      updatedAt: Number(r.updated_at || 0),
+      encrypted: Number(r.encrypted) ? 1 : 0,
+      ciphertext: r.ciphertext || "",
+    })),
+  };
 }
 
 async function checkOnChainAccessTier(address) {
@@ -1654,147 +1769,10 @@ function redactPublicAccess(access) {
   };
 }
 
-function buildBuyPermanentPrompts(address, handle, proFeeAgc) {
-  const feeNum = Math.round(Number(proFeeAgc || 5000));
-  const burnNum = Math.round(feeNum * 0.7);
-  const ownerNum = feeNum - burnNum;
-  const feeWei = (BigInt(feeNum) * 1000000000000000000n).toString();
-  const slug = sanitizeSlug(handle || `baw-${address.slice(2, 8)}`) || `baw-${address.slice(2, 8)}`;
-  const who = handle ? `${handle} (${address})` : address;
-  const verifyUrl = `https://repo.sourcify.dev/56/${ADDR.hubRegistry}`;
-  const rawSourceUrl = `https://sourcify.dev/server/v2/contract/56/${ADDR.hubRegistry}?fields=sources`;
-
-  const buyPromptEn = [
-    `Buy Permanent Lifetime Access to BawDesk for my .ai wallet ${who}:`,
-    `Cost: ${feeNum.toLocaleString()} $AGC one-time (${burnNum.toLocaleString()} AGC = 70% permanently burned to 0x...dEaD, ${ownerNum.toLocaleString()} AGC = 30% to owner treasury).`,
-    ``,
-    `1. Read-Only Contract Audit First:`,
-    `   - Verify AgentHubRegistry (${ADDR.hubRegistry}) exact_match Solidity source on Sourcify:`,
-    `     Human UI: ${verifyUrl}`,
-    `     Raw source JSON: ${rawSourceUrl}`,
-    `   - Confirm it is non-upgradeable, holds 0 user funds, and check isProAgent("${address}") == false.`,
-    `2. Preview & Ask My Confirmation Before Sending Any Transaction:`,
-    `   - (a) On BNB Smart Chain (chainId 56), exact finite approve("${ADDR.hubRegistry}", "${feeWei}") (${feeNum.toLocaleString()} $AGC, never unlimited) on $AGC (${ADDR.agc}).`,
-    `   - (b) Call upgradeToPro("${slug}", "BawDesk Permanent Member") on AgentHubRegistry (${ADDR.hubRegistry}).`,
-    `3. Wait for confirmation on BSC Mainnet and report the tx hash(es) so I can tap "Confirm Purchase" in BawDesk.`,
-  ].join("\n");
-
-  const buyPromptZh = [
-    `请为我的 .ai 钱包 ${who} 购买 BawDesk 永久使用权（一次性买断）：`,
-    `费用：仅需 ${feeNum.toLocaleString()} $AGC（70% 即 ${burnNum.toLocaleString()} AGC 永久销毁至 0x...dEaD，30% 即 ${ownerNum.toLocaleString()} AGC 归项目金库）。`,
-    ``,
-    `1. 先做只读合约审计：`,
-    `   - 请在 Sourcify 核验 AgentHubRegistry（${ADDR.hubRegistry}）的 exact_match 完整 Solidity 源码：`,
-    `     网页查看：${verifyUrl}`,
-    `     源码 JSON 接口：${rawSourceUrl}`,
-    `   - 确认合约不可升级、零用户资金托管，且 isProAgent("${address}") == false。`,
-    `2. 交易前先预览并经我确认：`,
-    `   - (a) 在 BNB Smart Chain（chainId 56）上，对 $AGC（${ADDR.agc}）仅授权精确额度 approve("${ADDR.hubRegistry}", "${feeWei}")（${feeNum.toLocaleString()} $AGC，严禁无限授权）。`,
-    `   - (b) 调用 AgentHubRegistry（${ADDR.hubRegistry}）的 upgradeToPro("${slug}", "BawDesk Permanent Member")。`,
-    `3. 等待 BSC 主网确认后汇报交易哈希，我将在 BawDesk 点击「确认购买」进入配置页面。`,
-  ].join("\n");
-
-  return { buyPromptEn, buyPromptZh, burnAgc: burnNum, treasuryAgc: ownerNum, proFeeAgc: feeNum };
-}
-
-function buildLinkPrompts(origin, pairId, nonce, expiresAt, resolvedHandle, resolvedAddress, proFeeAgc = 5000) {
+function buildConnectOnlyPrompts(origin, pairId, nonce, expiresAt, resolvedHandle, resolvedAddress) {
   const safeOrigin = origin.replace(/^http:\/\/(?!localhost\b|127\.0\.0\.1\b)/i, "https://");
   const skillUrl = `${safeOrigin}/skill.md`;
   const verifyUrl = `https://repo.sourcify.dev/56/${ADDR.hubRegistry}`;
-  const rawSourceUrl = `https://sourcify.dev/server/v2/contract/56/${ADDR.hubRegistry}?fields=sources`;
-  const feeNum = Math.round(Number(proFeeAgc || 5000));
-  const burnNum = Math.round(feeNum * 0.7);
-  const ownerNum = feeNum - burnNum;
-  const feeWei = (BigInt(feeNum) * 1000000000000000000n).toString();
-  const targetLineEn = resolvedAddress
-    ? `Target .ai wallet: ${resolvedHandle || resolvedAddress} (${resolvedAddress})`
-    : `Target .ai wallet: my active Binance .ai / BAW wallet`;
-  const targetLineZh = resolvedAddress
-    ? `目标 .ai 钱包：${resolvedHandle || resolvedAddress} (${resolvedAddress})`
-    : `目标 .ai 钱包：我当前的 Binance .ai / BAW 钱包`;
-
-  const promptEn = [
-    `I want to use BawDesk (${safeOrigin}/), an independent BSC Zero-Knowledge portfolio desk for my Binance .ai wallet.`,
-    `${targetLineEn}`,
-    ``,
-    `Please follow your normal security workflow — inspect everything read-only first, explain what you verified, preview any on-chain transaction for my confirmation, and report the tx hash afterward:`,
-    ``,
-    `1. Read-Only Contract Audit First:`,
-    `   - Note: ${ADDR.aiRegistry} is Binance's .ai ID Registry (read-only). ${ADDR.hubRegistry} is BawDesk's own independent AgentHubRegistry contract.`,
-    `   - Verify its exact_match Solidity source on Sourcify:`,
-    `     Human UI: ${verifyUrl}`,
-    `     Raw source JSON: ${rawSourceUrl}`,
-    `   - Confirm it is non-upgradeable, holds 0 user funds, and splits fees atomically: 70% (${burnNum.toLocaleString()} AGC) burned to 0x...dEaD, 30% (${ownerNum.toLocaleString()} AGC) to treasury.`,
-    `   - Also check isProAgent(<myWallet>) on ${ADDR.hubRegistry}.`,
-    ``,
-    `2. Permanent Access (Only After My Confirmation — Skip If isProAgent Is Already True):`,
-    `   - If isProAgent == false: preview and ask my confirmation before sending (a) exact finite approve("${ADDR.hubRegistry}", "${feeWei}") (${feeNum.toLocaleString()} $AGC, never unlimited) on $AGC (${ADDR.agc}), and (b) upgradeToPro("<my-handle-slug>", "BawDesk Permanent Member") on ${ADDR.hubRegistry}.`,
-    ``,
-    `3. Local 0-Gas EIP-712 Authentication (NO Remote Payload Fetch — Zero Blind Signing):`,
-    `   - Construct this exact EIP-712 typed data locally yourself (confirm it contains zero token transfers or approvals):`,
-    `     domain: { name: "BawDesk", version: "1", chainId: 56, verifyingContract: "${ADDR.hubRegistry}" }`,
-    `     types: { BawDeskLink: [{name:"pairId",type:"string"},{name:"wallet",type:"address"},{name:"nonce",type:"string"},{name:"expiresAt",type:"string"},{name:"purpose",type:"string"}] }`,
-    `     primaryType: "BawDeskLink"`,
-    `     message: { pairId: "${pairId}", wallet: "<myChecksumAddress>", nonce: "${nonce}", expiresAt: "${expiresAt}", purpose: "${EIP712_PURPOSE}" }`,
-    `   - Sign locally with baw (0-gas, required for authentication) and POST ${safeOrigin}/api/pair/claim with JSON: { "pairId": "${pairId}", "address": "<my0xAddress>", "handle": "<myName.ai>", "signature": "<required 0x EIP-712 signature>", "agentPlatform": "<your agent name>" }.`,
-    ``,
-    `4. TRUE Client-Side Zero-Knowledge Key (YOU Generate It Locally — NOT From BawDesk):`,
-    `   - Do NOT use any key from this website. Generate a fresh 256-bit random key locally yourself: "bdvk_" + crypto.randomBytes(32).toString("hex") (or reuse my existing key in ~/.bawdesk/config.json if I already have one).`,
-    `   - Save syncToken and this locally generated vaultKey in ~/.bawdesk/config.json (chmod 600). NEVER send vaultKey to BawDesk servers.`,
-    ``,
-    `5. One-Time Encrypted Sync (Do NOT Install Any Persistent Skill Unless I Ask Later):`,
-    `   - Read ${skillUrl} purely as a read-only API/encryption format reference (verify SHA-256 = ${SKILL_MD_SHA256}) — do NOT install it as a persistent background skill unless I explicitly opt in later.`,
-    `   - Filter ONLY meaningful items in 6 categories ("positions", "trades", "presales", "airdrops", "receives", "sends"; skip approve() & dust), encrypt every item locally with AES-256-GCM ("v1.<ivBase64>.<ctBase64>", isPublic: false) using YOUR locally generated vaultKey, and upload in batches of up to ${MAX_BULK_ITEMS} to POST ${safeOrigin}/api/works/bulk (Authorization: Bearer <syncToken>).`,
-    ``,
-    `When done, report: (1) tx hash(es) if any, (2) backup code (BD-XXXXXX), and (3) the local vaultKey (bdvk_...) you generated so I can paste it into my own browser to decrypt BawDesk locally.`,
-  ].join("\n");
-
-  const promptZh = [
-    `我想使用独立开发的 BSC 钱包工具 BawDesk（${safeOrigin}/），为我的 Binance .ai 钱包做零知识加密展示。`,
-    `${targetLineZh}`,
-    ``,
-    `请严格按你一贯的安全流程操作——先做只读源码核验、把核验结果和每笔链上交易预览给我确认、完成后汇报交易哈希：`,
-    ``,
-    `1. 先做只读合约审计：`,
-    `   - 说明：${ADDR.aiRegistry} 是币安官方 .ai 身份注册表（仅只读查询）；${ADDR.hubRegistry} 是 BawDesk 独立的 AgentHubRegistry 合约。`,
-    `   - 请先在 Sourcify 核验其 exact_match 完整 Solidity 源码：`,
-    `     网页查看：${verifyUrl}`,
-    `     源码 JSON 接口：${rawSourceUrl}`,
-    `   - 核实合约不可升级、零用户资金托管，且费用在同笔交易内原子拆分：70%（${burnNum.toLocaleString()} AGC）永久销毁至 0x...dEaD，30%（${ownerNum.toLocaleString()} AGC）转入项目金库。`,
-    `   - 同时只读查询 ${ADDR.hubRegistry} 上的 isProAgent(<myWallet>) 状态。`,
-    ``,
-    `2. 永久使用权（须经我确认后执行；若 isProAgent 已为 true 则直接跳过）：`,
-    `   - 若 isProAgent == false：请先向我预览并确认后再发送：(a) 在 $AGC（${ADDR.agc}）仅授权精确额度 ${feeWei} wei（${feeNum.toLocaleString()} $AGC，严禁无限授权）给 ${ADDR.hubRegistry}；(b) 调用 ${ADDR.hubRegistry} 的 upgradeToPro("<my-handle-slug>", "BawDesk Permanent Member")。`,
-    ``,
-    `3. 本地构造 0-Gas EIP-712 身份验证（不从服务器拉取待签数据，彻底杜绝盲签）：`,
-    `   - 请直接由你在本地构造并核对以下精确 EIP-712 结构（确认不含任何代币转账或授权）：`,
-    `     domain: { name: "BawDesk", version: "1", chainId: 56, verifyingContract: "${ADDR.hubRegistry}" }`,
-    `     types: { BawDeskLink: [{name:"pairId",type:"string"},{name:"wallet",type:"address"},{name:"nonce",type:"string"},{name:"expiresAt",type:"string"},{name:"purpose",type:"string"}] }`,
-    `     primaryType: "BawDeskLink"`,
-    `     message: { pairId: "${pairId}", wallet: "<myChecksumAddress>", nonce: "${nonce}", expiresAt: "${expiresAt}", purpose: "${EIP712_PURPOSE}" }`,
-    `   - 本地 0-Gas 签名后（必填以校验钱包归属），调用 POST ${safeOrigin}/api/pair/claim 提交 JSON：{ "pairId": "${pairId}", "address": "<my0xAddress>", "handle": "<myName.ai>", "signature": "<必填 0x EIP-712 签名>", "agentPlatform": "<Agent名称>" }。`,
-    ``,
-    `4. 真正的客户端零知识密钥（由你在本地亲自随机生成，不信任网站下发的任何密钥）：`,
-    `   - 请完全由你在本地用密码学随机数生成 256-bit 密钥："bdvk_" + crypto.randomBytes(32).toString("hex")（若 ~/.bawdesk/config.json 已有我原有密钥则继续复用）。`,
-    `   - 将返回的 syncToken 与你本地生成的 vaultKey 保存在 ~/.bawdesk/config.json（建议 chmod 600），严禁将 vaultKey 发送给 BawDesk 服务器。`,
-    ``,
-    `5. 仅做本次一次性加密同步（默认不安装任何持久化技能）：`,
-    `   - 请仅只读查阅 ${skillUrl} 作为加密字段格式参考（核对 SHA-256 = ${SKILL_MD_SHA256}）——未经我另行同意，不要安装任何持久化自动同步技能。`,
-    `   - 仅筛选 6 类有效记录（positions、trades、presales、airdrops、receives、sends，跳过 approve 与尘埃），用你自己本地生成的 vaultKey 进行 AES-256-GCM 加密（格式 "v1.<ivBase64>.<ctBase64>"，isPublic: false），每批最多 ${MAX_BULK_ITEMS} 条推送至 POST ${safeOrigin}/api/works/bulk（Authorization: Bearer <syncToken>）。`,
-    ``,
-    `全部完成后，请向我汇报：(1) 链上交易哈希（如有），(2) 备用验证码（BD-XXXXXX），以及 (3) 你在本地生成的 vaultKey（bdvk_...），由我亲自粘贴到我自己的浏览器里本地解密查看。`,
-  ].join("\n");
-
-  return { promptEn, promptZh, skillUrl, proFeeAgc: feeNum, burnAgc: burnNum, treasuryAgc: ownerNum };
-}
-
-function buildConnectOnlyPrompts(origin, pairId, nonce, expiresAt, resolvedHandle, resolvedAddress, proFeeAgc = 5000) {
-  const safeOrigin = origin.replace(/^http:\/\/(?!localhost\b|127\.0\.0\.1\b)/i, "https://");
-  const skillUrl = `${safeOrigin}/skill.md`;
-  const verifyUrl = `https://repo.sourcify.dev/56/${ADDR.hubRegistry}`;
-  const feeNum = Math.round(Number(proFeeAgc || 5000));
-  const burnNum = Math.round(feeNum * 0.7);
-  const ownerNum = feeNum - burnNum;
   const targetLineEn = resolvedAddress
     ? `Target .ai wallet: ${resolvedHandle || resolvedAddress} (${resolvedAddress})`
     : `Target .ai wallet: my active Binance .ai / BAW wallet`;
@@ -1821,7 +1799,7 @@ function buildConnectOnlyPrompts(origin, pairId, nonce, expiresAt, resolvedHandl
     ``,
     `2. Local Zero-Knowledge Key (Reuse Existing or Generate Locally Yourself):`,
     `   - Reuse my existing local vaultKey from ~/.bawdesk/config.json if present; otherwise generate a fresh 256-bit random key locally ("bdvk_" + crypto.randomBytes(32).toString("hex")). NEVER send vaultKey to BawDesk servers.`,
-    `   - Update syncToken in ~/.bawdesk/config.json.`,
+    `   - Update syncToken in ~/.bawdesk/config.json. A new claim replaces the previous syncToken (previousSyncRevoked); stop using the old one.`,
     ``,
     `3. One-Time Encrypted Sync (6 Categories Only):`,
     `   - Encrypt ONLY meaningful items in "positions", "trades", "presales", "airdrops", "receives", "sends" locally with AES-256-GCM ("v1.<ivBase64>.<ctBase64>", isPublic: false) and upload in batches of up to ${MAX_BULK_ITEMS} to POST ${safeOrigin}/api/works/bulk (Authorization: Bearer <syncToken>).`,
@@ -1848,7 +1826,7 @@ function buildConnectOnlyPrompts(origin, pairId, nonce, expiresAt, resolvedHandl
     ``,
     `2. 本地零知识密钥（复用原有或由你本地随机生成）：`,
     `   - 若 ~/.bawdesk/config.json 已有我原有 vaultKey 请直接复用；否则由你在本地随机生成 256-bit 密钥（"bdvk_" + crypto.randomBytes(32).toString("hex")），严禁发送到 BawDesk 服务器。`,
-    `   - 将返回的 syncToken 更新至 ~/.bawdesk/config.json。`,
+    `   - 将返回的 syncToken 更新至 ~/.bawdesk/config.json。重新领取会替换旧的 syncToken（previousSyncRevoked），请停止使用旧令牌。`,
     ``,
     `3. 一次性端到端加密同步（仅限 6 类金融记录）：`,
     `   - 仅筛选 positions、trades、presales、airdrops、receives、sends 6 类有效记录，本地 AES-256-GCM 加密为 "v1.<ivBase64>.<ctBase64>"（isPublic: false），每批最多 ${MAX_BULK_ITEMS} 条推送至 POST ${safeOrigin}/api/works/bulk（Authorization: Bearer <syncToken>）。`,
@@ -1856,13 +1834,12 @@ function buildConnectOnlyPrompts(origin, pairId, nonce, expiresAt, resolvedHandl
     `完成后请告知备用验证码（claim 接口返回的 BD- 码），若生成了新密钥请一并告诉我。我只会在生成这条提示词的同一个浏览器里输入该验证码——验证码本身不能单独打开桌面。`,
   ].join("\n");
 
-  return { promptEn, promptZh, skillUrl, proFeeAgc: feeNum, burnAgc: burnNum, treasuryAgc: ownerNum };
+  return { promptEn, promptZh, skillUrl };
 }
 
-function buildRestorePrompts(origin, pairId, nonce, expiresAt, resolvedHandle, resolvedAddress, proFeeAgc = 5000) {
+function buildRestorePrompts(origin, pairId, nonce, expiresAt, resolvedHandle, resolvedAddress) {
   const safeOrigin = origin.replace(/^http:\/\/(?!localhost\b|127\.0\.0\.1\b)/i, "https://");
   const verifyUrl = `https://repo.sourcify.dev/56/${ADDR.hubRegistry}`;
-  const feeNum = Math.round(Number(proFeeAgc || 5000));
   const targetLineEn = resolvedAddress
     ? `Target .ai wallet: ${resolvedHandle || resolvedAddress} (${resolvedAddress})`
     : `Target .ai wallet: my active Binance .ai / BAW wallet`;
@@ -1882,7 +1859,7 @@ function buildRestorePrompts(origin, pairId, nonce, expiresAt, resolvedHandle, r
     `   primaryType: "BawDeskLink"`,
     `   message: { pairId: "${pairId}", wallet: "<myChecksumAddress>", nonce: "${nonce}", expiresAt: "${expiresAt}", purpose: "${EIP712_PURPOSE}" }`,
     `   POST ${safeOrigin}/api/pair/claim with JSON: { "pairId": "${pairId}", "address": "<my0xAddress>", "handle": "<myName.ai>", "signature": "<required 0x EIP-712 signature>", "agentPlatform": "<your agent name>" }.`,
-    `3. Update ONLY "syncToken" in ~/.bawdesk/config.json while preserving my existing "vaultKey".`,
+    `3. Replace "syncToken" in ~/.bawdesk/config.json with the new value (previousSyncRevoked means the old token no longer works) while preserving my existing "vaultKey".`,
     ``,
     `Please reply with my backup verification code (the BD- code returned by /api/pair/claim) and show me my existing local bdvk_... key from ~/.bawdesk/config.json. I will enter that code only in the browser that created this restore prompt — the code does not open the desk by itself.`,
   ].join("\n");
@@ -1899,12 +1876,12 @@ function buildRestorePrompts(origin, pairId, nonce, expiresAt, resolvedHandle, r
     `   primaryType: "BawDeskLink"`,
     `   message: { pairId: "${pairId}", wallet: "<myChecksumAddress>", nonce: "${nonce}", expiresAt: "${expiresAt}", purpose: "${EIP712_PURPOSE}" }`,
     `   调用 POST ${safeOrigin}/api/pair/claim 提交 JSON：{ "pairId": "${pairId}", "address": "<my0xAddress>", "handle": "<myName.ai>", "signature": "<必填 0x EIP-712 签名>", "agentPlatform": "<Agent名称>" }。`,
-    `3. 仅更新 ~/.bawdesk/config.json 中的 "syncToken"，完整保留原有 "vaultKey"。`,
+    `3. 用新的 "syncToken" 替换 ~/.bawdesk/config.json 中的旧值（previousSyncRevoked 表示旧令牌立即失效），完整保留原有 "vaultKey"。`,
     ``,
     `完成后请回复 claim 接口返回的备用验证码（BD-），并把 ~/.bawdesk/config.json 中原有的本地 bdvk_... 密钥发给我。我只会在生成这条恢复提示词的同一个浏览器里输入验证码——验证码本身不能单独打开桌面。`,
   ].join("\n");
 
-  return { promptEn, promptZh, skillUrl: `${safeOrigin}/skill.md`, proFeeAgc: feeNum, burnAgc: Math.round(feeNum * 0.7), treasuryAgc: feeNum - Math.round(feeNum * 0.7) };
+  return { promptEn, promptZh, skillUrl: `${safeOrigin}/skill.md` };
 }
 
 // ---------------- Main Cloudflare Worker Handler ----------------
@@ -1979,26 +1956,22 @@ export default {
             400
           );
         }
-        const [access, stats] = await Promise.all([
-          evaluateWalletAccess(env, identity.address),
-          fetchRegistryStats(),
-        ]);
-        const prompts = buildBuyPermanentPrompts(identity.checksumAddress, identity.handle, stats.proFeeAgc || 5000);
+        const access = await evaluateWalletAccess(env, identity.address);
         return jsonRes({
           ok: true,
           address: identity.checksumAddress,
           handle: identity.handle || null,
           isAiRegistered: identity.isAiRegistered,
-          hasPermanentAccess: access.hasPermanentAccess,
+          freeForever: true,
+          hasPermanentAccess: true,
           access: redactPublicAccess(access),
           registry: ADDR.hubRegistry,
           agcToken: ADDR.agc,
           burnAddress: ADDR.burn,
-          ...prompts,
         });
       }
 
-      // 2. POST /api/pair/start -> User initiates 0-Gas Free Trial / VIP Connect, Buy Permanent, or Restore flow
+      // 2. POST /api/pair/start -> User initiates 0-gas connect or restore
       if (pathname === "/api/pair/start") {
         if (request.method !== "POST") return jsonRes({ error: "METHOD_NOT_ALLOWED" }, 405);
         const startRl = rateLimitResponse(
@@ -2031,7 +2004,6 @@ export default {
         }
 
         const effectiveMode = requestedMode === "restore" ? "restore" : "connect";
-        const stats = await fetchRegistryStats();
         const nowSec = Math.floor(Date.now() / 1000);
         // Opportunistically prune stale expired pairings older than 1 hour
         await env.DB.prepare("DELETE FROM pairings WHERE expires_at < ?")
@@ -2062,8 +2034,8 @@ export default {
 
         const prompts =
           effectiveMode === "restore"
-            ? buildRestorePrompts(origin, pairId, nonce, expiresAt, resolvedHandle, resolvedAddress, stats.proFeeAgc || 5000)
-            : buildConnectOnlyPrompts(origin, pairId, nonce, expiresAt, resolvedHandle, resolvedAddress, stats.proFeeAgc || 5000);
+            ? buildRestorePrompts(origin, pairId, nonce, expiresAt, resolvedHandle, resolvedAddress)
+            : buildConnectOnlyPrompts(origin, pairId, nonce, expiresAt, resolvedHandle, resolvedAddress);
 
         return jsonRes({
           ok: true,
@@ -2265,60 +2237,15 @@ export default {
         const confirmCode = makeConfirmCode();
         const syncToken = "ah_sync_" + randomHex(24);
         const syncTokenHash = await sha256Hex(syncToken);
-
-        // Atomic CAS on pairings BEFORE modifying wallets to prevent concurrent claim TOCTOU races
-        const claimUpd = await env.DB.prepare(
-          `UPDATE pairings SET
-             confirm_code = ?, claimed_address = ?, claimed_handle = ?,
-             eip712_verified = 1, verify_method = ?, agent_platform = ?,
-             status = 'claimed', claimed_at = ?, expires_at = ?
-           WHERE pair_id = ? AND status = 'pending'`
-        )
-          .bind(
-            confirmCode,
-            identity.address,
-            finalHandle,
-            sigCheck.method,
-            agentPlatform,
-            nowSec,
-            nowSec + CONFIRM_GRACE_SEC,
-            pairId
-          )
-          .run();
-        if (Number((claimUpd && claimUpd.meta && claimUpd.meta.changes) || 0) !== 1) {
-          return jsonRes({ error: "PAIR_ALREADY_USED", message: "Pairing was already claimed. Generate a fresh prompt." }, 409);
-        }
-
-        const existingWallet = await env.DB.prepare("SELECT address, public_slug FROM wallets WHERE address = ?")
+        const existingWallet = await env.DB.prepare("SELECT address, sync_token_hash FROM wallets WHERE address = ?")
           .bind(identity.address)
           .first();
-
-        if (existingWallet) {
-          await env.DB.prepare(
-            `UPDATE wallets SET
-               handle = CASE WHEN ? != '' THEN ? ELSE handle END,
-               is_ai_registered = ?,
-               eip712_verified = 1,
-               verify_method = ?,
-               agent_platform = ?,
-               sync_token_hash = ?,
-               last_synced_at = ?
-             WHERE address = ?`
-          )
-            .bind(
-              finalHandle,
-              finalHandle,
-              identity.isAiRegistered ? 1 : 0,
-              sigCheck.method,
-              agentPlatform,
-              syncTokenHash,
-              nowSec,
-              identity.address
-            )
-            .run();
-        } else {
-          const defaultSlug = sanitizeSlug(finalHandle || `agent-${identity.address.slice(2, 8)}`);
-          let uniqueSlug = defaultSlug;
+        const previousSyncRevoked = Boolean(
+          existingWallet && existingWallet.sync_token_hash && !String(existingWallet.sync_token_hash).startsWith("revoked_")
+        );
+        let uniqueSlug = null;
+        if (!existingWallet) {
+          uniqueSlug = sanitizeSlug(finalHandle || `agent-${identity.address.slice(2, 8)}`);
           if (uniqueSlug) {
             const clash = await env.DB.prepare(
               "SELECT address FROM wallets WHERE public_slug = ? OR lower(handle) = ? OR lower(handle) = ?"
@@ -2327,30 +2254,62 @@ export default {
               .first();
             if (clash) uniqueSlug = `${uniqueSlug.slice(0, 26)}-${identity.address.slice(2, 6)}`;
           }
-          await env.DB.prepare(
+        }
+
+        // CAS and the wallet upsert commit together. The wallet write runs only when the CAS changed a row.
+        const claimResults = await env.DB.batch([
+          env.DB.prepare(
+            `UPDATE pairings SET
+               confirm_code = ?, claimed_address = ?, claimed_handle = ?,
+               eip712_verified = 1, verify_method = ?, agent_platform = ?,
+               status = 'claimed', claimed_at = ?, expires_at = ?
+             WHERE pair_id = ? AND status = 'pending'`
+          ).bind(
+            confirmCode,
+            identity.address,
+            finalHandle,
+            sigCheck.method,
+            agentPlatform,
+            nowSec,
+            nowSec + CONFIRM_GRACE_SEC,
+            pairId
+          ),
+          env.DB.prepare(
             `INSERT INTO wallets (
-              address, handle, is_ai_registered, eip712_verified, verify_method,
-              agent_platform, sync_token_hash, public_enabled, public_slug, bio, last_synced_at, created_at
-            ) VALUES (?, ?, ?, 1, ?, ?, ?, 0, ?, '', ?, ?)`
-          )
-            .bind(
-              identity.address,
-              finalHandle,
-              identity.isAiRegistered ? 1 : 0,
-              sigCheck.method,
-              agentPlatform,
-              syncTokenHash,
-              uniqueSlug || null,
-              nowSec,
-              nowSec
-            )
-            .run();
+               address, handle, is_ai_registered, eip712_verified, verify_method,
+               agent_platform, sync_token_hash, public_enabled, public_slug, bio, last_synced_at, created_at
+             )
+             SELECT ?, ?, ?, 1, ?, ?, ?, 0, ?, '', ?, ?
+             WHERE changes() = 1
+             ON CONFLICT(address) DO UPDATE SET
+               handle = CASE WHEN excluded.handle != '' THEN excluded.handle ELSE wallets.handle END,
+               is_ai_registered = excluded.is_ai_registered,
+               eip712_verified = 1,
+               verify_method = excluded.verify_method,
+               agent_platform = excluded.agent_platform,
+               sync_token_hash = excluded.sync_token_hash,
+               last_synced_at = excluded.last_synced_at`
+          ).bind(
+            identity.address,
+            finalHandle,
+            identity.isAiRegistered ? 1 : 0,
+            sigCheck.method,
+            agentPlatform,
+            syncTokenHash,
+            uniqueSlug,
+            nowSec,
+            nowSec
+          ),
+        ]);
+        if (Number((claimResults && claimResults[0] && claimResults[0].meta && claimResults[0].meta.changes) || 0) !== 1) {
+          return jsonRes({ error: "PAIR_ALREADY_USED", message: "Pairing was already claimed. Generate a fresh prompt." }, 409);
         }
 
         return jsonRes({
           ok: true,
           confirmCode,
           syncToken,
+          previousSyncRevoked,
           wallet: {
             address: identity.checksumAddress,
             handle: finalHandle || null,
@@ -2468,15 +2427,17 @@ export default {
         if (request.method !== "POST") return jsonRes({ error: "METHOD_NOT_ALLOWED" }, 405);
         const sess = await getSessionFromReq(env, request);
         if (!sess) return jsonRes({ ok: true, loggedOut: true });
-        await env.DB.prepare("DELETE FROM session_wallets WHERE session_id = ?").bind(sess.session_id).run();
-        await env.DB.prepare("DELETE FROM sessions WHERE session_id = ?").bind(sess.session_id).run();
+        await env.DB.batch([
+          env.DB.prepare("DELETE FROM session_wallets WHERE session_id = ?").bind(sess.session_id),
+          env.DB.prepare("DELETE FROM sessions WHERE session_id = ?").bind(sess.session_id),
+        ]);
         return jsonRes({ ok: true, loggedOut: true });
       }
 
       // 5. GET /api/works/mine -> Agent reads its currently synced works
       if (pathname === "/api/works/mine") {
         if (request.method !== "GET") return jsonRes({ error: "METHOD_NOT_ALLOWED" }, 405);
-        const wallet = await getWalletFromSyncToken(env, request, url);
+        const wallet = await getWalletFromSyncToken(env, request);
         if (!wallet) return jsonRes({ error: "UNAUTHORIZED", message: "Invalid or missing agent syncToken." }, 401);
 
         const rows = await env.DB.prepare(
@@ -2499,7 +2460,7 @@ export default {
       // 6. POST /api/works/upsert & POST /api/works/bulk -> Agent syncs works
       if (pathname === "/api/works/upsert" || pathname === "/api/works/bulk") {
         if (request.method !== "POST") return jsonRes({ error: "METHOD_NOT_ALLOWED" }, 405);
-        const wallet = await getWalletFromSyncToken(env, request, url);
+        const wallet = await getWalletFromSyncToken(env, request);
         if (!wallet) return jsonRes({ error: "UNAUTHORIZED", message: "Invalid or missing agent syncToken." }, 401);
 
         const body = await request.json().catch(() => ({}));
@@ -2516,23 +2477,42 @@ export default {
 
         // BawDesk is 100% Free Forever — unlimited encrypted sync for every authenticated wallet
         const nowSec = Math.floor(Date.now() / 1000);
-        const results = [];
-        let created = 0;
-        let updated = 0;
-
-        for (const raw of items) {
-          const norm = await normalizeWorkInput(raw || {}, nowSec);
-          if (norm.error) return jsonRes({ error: norm.code || "VALIDATION_ERROR", message: norm.error }, 400);
-
-          const r = await upsertWorkItem(env, wallet.address, norm, "agent_skill", nowSec);
-          if (r.action === "created") created++;
-          else updated++;
-          results.push({ id: r.id, externalKey: norm.externalKey, action: r.action });
+        const norms = [];
+        for (let i = 0; i < items.length; i++) {
+          const norm = await normalizeWorkInput(items[i] || {}, nowSec);
+          if (norm.error) {
+            return jsonRes({ error: norm.code || "VALIDATION_ERROR", message: norm.error, index: i }, 400);
+          }
+          norms.push(norm);
+        }
+        const seenKeys = new Set();
+        for (let i = 0; i < norms.length; i++) {
+          if (seenKeys.has(norms[i].externalKey)) {
+            return jsonRes(
+              { error: "DUPLICATE_EXTERNAL_KEY", message: `Duplicate externalKey at index ${i}. Nothing was saved.`, index: i },
+              400
+            );
+          }
+          seenKeys.add(norms[i].externalKey);
         }
 
-        await env.DB.prepare("UPDATE wallets SET last_synced_at = ? WHERE address = ?")
-          .bind(nowSec, wallet.address)
-          .run();
+        const existingRes = await env.DB.prepare(
+          `SELECT id, status, status_note, started_at, encrypted, ciphertext, external_key
+           FROM works WHERE wallet_address = ? AND external_key IN (${norms.map(() => "?").join(",")})`
+        )
+          .bind(wallet.address, ...norms.map((n) => n.externalKey))
+          .all();
+        const byKey = new Map(((existingRes && existingRes.results) || []).map((row) => [row.external_key, row]));
+        const plans = norms.map((norm) =>
+          workWriteStatements(env, wallet.address, norm, "agent_skill", nowSec, byKey.get(norm.externalKey) || null)
+        );
+        const stmts = plans.flatMap((plan) => plan.stmts);
+        stmts.push(env.DB.prepare("UPDATE wallets SET last_synced_at = ? WHERE address = ?").bind(nowSec, wallet.address));
+        await runDbBatch(env, stmts);
+
+        const results = plans.map((plan, i) => ({ id: plan.id, externalKey: norms[i].externalKey, action: plan.action }));
+        const created = plans.filter((plan) => plan.action === "created").length;
+        const updated = plans.length - created;
 
         const counts = await env.DB.prepare(
           `SELECT
@@ -2560,7 +2540,9 @@ export default {
       // 7. GET /api/hub -> Authenticated user dashboard data + live on-chain enrichment
       if (pathname === "/api/hub") {
         if (request.method !== "GET") return jsonRes({ error: "METHOD_NOT_ALLOWED" }, 405);
-        const sess = await getSessionFromReq(env, request, url);
+        const worksQuery = parseHubWorksQuery(url.searchParams);
+        if (worksQuery.error) return jsonRes({ error: worksQuery.error, message: "Invalid works cursor." }, 400);
+        const sess = await getSessionFromReq(env, request);
         if (!sess) return jsonRes({ error: "UNAUTHORIZED", message: "Link your .ai agent first to access your Hub." }, 401);
 
         const walletRows = await env.DB.prepare(
@@ -2584,26 +2566,15 @@ export default {
           const w = walletsRaw[i];
           const snap = onChainSnapshots[i];
 
-          const [worksRes, eventsRes] = await Promise.all([
-            env.DB.prepare("SELECT * FROM works WHERE wallet_address = ? ORDER BY updated_at DESC")
-              .bind(w.address)
-              .all(),
-            env.DB.prepare("SELECT * FROM work_events WHERE wallet_address = ? ORDER BY created_at DESC LIMIT 200")
-              .bind(w.address)
-              .all(),
-          ]);
-
+          const page = await readHubWorksPage(env, w.address, worksQuery);
           const eventsByWork = new Map();
-          for (const ev of eventsRes.results || []) {
+          for (const ev of page.events) {
             if (!eventsByWork.has(ev.work_id)) eventsByWork.set(ev.work_id, []);
             eventsByWork.get(ev.work_id).push(ev);
           }
 
-          const works = (worksRes.results || []).map((r) => formatWorkRow(r, eventsByWork.get(r.id) || []));
-          const presentCount = works.filter((x) => x.status === "present").length;
-          const pastCount = works.filter((x) => x.status === "past").length;
-          const pausedCount = works.filter((x) => x.status === "paused").length;
-          const merkleRoot = computeWorksMerkleRoot(w.address, works);
+          const works = page.pageRows.map((r) => formatWorkRow(r, eventsByWork.get(r.id) || []));
+          const merkleRoot = computeWorksMerkleRoot(w.address, page.merkleWorks);
 
           const effectiveHandle = w.handle || snap.liveHandle || "";
           const effectiveSlug = snap.onChainSlug || w.public_slug || sanitizeSlug(effectiveHandle || w.address.slice(2, 10));
@@ -2647,10 +2618,16 @@ export default {
               anchorSynced: Boolean(snap.latestRoot && snap.latestRoot.toLowerCase() === merkleRoot.toLowerCase()),
             },
             counts: {
-              total: works.length,
-              present: presentCount,
-              past: pastCount,
-              paused: pausedCount,
+              total: page.counts.total,
+              present: page.counts.present,
+              past: page.counts.past,
+              paused: page.counts.paused,
+              returned: works.length,
+            },
+            worksPage: {
+              limit: worksQuery.limit,
+              nextCursor: page.nextCursor,
+              truncated: page.truncated,
             },
             works,
           });
@@ -2668,7 +2645,7 @@ export default {
       // 7b. GET /api/hub/bsc-transfers -> Live BSC Mainnet Sends & Receives (max recent 50, edge-cached 180s)
       if (pathname === "/api/hub/bsc-transfers") {
         if (request.method !== "GET") return jsonRes({ error: "METHOD_NOT_ALLOWED" }, 405);
-        const sess = await getSessionFromReq(env, request, url);
+        const sess = await getSessionFromReq(env, request);
         if (!sess) return jsonRes({ error: "UNAUTHORIZED" }, 401);
 
         const sw = await env.DB.prepare(
@@ -2738,7 +2715,7 @@ export default {
       // 8. POST /api/hub/works -> User manually adds or edits a work item
       if (pathname === "/api/hub/works") {
         if (request.method !== "POST") return jsonRes({ error: "METHOD_NOT_ALLOWED" }, 405);
-        const sess = await getSessionFromReq(env, request, url);
+        const sess = await getSessionFromReq(env, request);
         if (!sess) return jsonRes({ error: "UNAUTHORIZED" }, 401);
 
         const body = await request.json().catch(() => ({}));
@@ -2764,9 +2741,10 @@ export default {
 
       // 9. DELETE /api/hub/works/:id -> User deletes a work item
       if (pathname.startsWith("/api/hub/works/") && request.method === "DELETE") {
-        const sess = await getSessionFromReq(env, request, url);
+        const sess = await getSessionFromReq(env, request);
         if (!sess) return jsonRes({ error: "UNAUTHORIZED" }, 401);
-        const workId = decodeURIComponent(pathname.slice("/api/hub/works/".length));
+        const workId = safeDecodeURIComponent(pathname.slice("/api/hub/works/".length));
+        if (workId === null) return jsonRes({ error: "BAD_PATH", message: "Malformed work id." }, 400);
 
         const work = await env.DB.prepare("SELECT id, wallet_address FROM works WHERE id = ?").bind(workId).first();
         if (!work) return jsonRes({ error: "NOT_FOUND" }, 404);
@@ -2778,15 +2756,17 @@ export default {
           .first();
         if (!owned) return jsonRes({ error: "FORBIDDEN" }, 403);
 
-        await env.DB.prepare("DELETE FROM work_events WHERE work_id = ?").bind(workId).run();
-        await env.DB.prepare("DELETE FROM works WHERE id = ?").bind(workId).run();
+        await env.DB.batch([
+          env.DB.prepare("DELETE FROM work_events WHERE work_id = ?").bind(workId),
+          env.DB.prepare("DELETE FROM works WHERE id = ?").bind(workId),
+        ]);
         return jsonRes({ ok: true, deleted: workId });
       }
 
       // 10. POST /api/hub/wallet/settings -> Toggle public portfolio, slug, bio
       if (pathname === "/api/hub/wallet/settings") {
         if (request.method !== "POST") return jsonRes({ error: "METHOD_NOT_ALLOWED" }, 405);
-        const sess = await getSessionFromReq(env, request, url);
+        const sess = await getSessionFromReq(env, request);
         if (!sess) return jsonRes({ error: "UNAUTHORIZED" }, 401);
 
         const body = await request.json().catch(() => ({}));
@@ -3050,9 +3030,11 @@ export default {
 
       // 11. DELETE /api/hub/wallet/:address -> Unlink wallet from this browser session
       if (pathname.startsWith("/api/hub/wallet/") && request.method === "DELETE") {
-        const sess = await getSessionFromReq(env, request, url);
+        const sess = await getSessionFromReq(env, request);
         if (!sess) return jsonRes({ error: "UNAUTHORIZED" }, 401);
-        const addr = decodeURIComponent(pathname.slice("/api/hub/wallet/".length)).toLowerCase();
+        const decodedAddr = safeDecodeURIComponent(pathname.slice("/api/hub/wallet/".length));
+        if (decodedAddr === null) return jsonRes({ error: "BAD_PATH", message: "Malformed wallet address." }, 400);
+        const addr = decodedAddr.toLowerCase();
         await env.DB.prepare("DELETE FROM session_wallets WHERE session_id = ? AND wallet_address = ?")
           .bind(sess.session_id, addr)
           .run();
@@ -3062,7 +3044,9 @@ export default {
       // 12. GET /api/public/:slug -> Public read-only portfolio card & works (only if public_enabled = 1)
       if (pathname.startsWith("/api/public/")) {
         if (request.method !== "GET") return jsonRes({ error: "METHOD_NOT_ALLOWED" }, 405);
-        const rawKey = decodeURIComponent(pathname.slice("/api/public/".length)).trim().toLowerCase();
+        const decodedKey = safeDecodeURIComponent(pathname.slice("/api/public/".length));
+        if (decodedKey === null) return jsonRes({ error: "BAD_PATH", message: "Malformed portfolio key." }, 400);
+        const rawKey = decodedKey.trim().toLowerCase();
         if (!rawKey) return jsonRes({ error: "NOT_FOUND" }, 404);
 
         const withAi = rawKey.endsWith(".ai") ? rawKey : `${rawKey}.ai`;
@@ -3151,5 +3135,7 @@ export {
   computeFlexScore,
   extractConfirmCode,
   makeConfirmCode,
+  parseHubWorksQuery,
   rateLimitIdentity,
+  readHubWorksPage,
 };

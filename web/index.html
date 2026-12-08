@@ -211,11 +211,11 @@
       </section>
     </main>
 
-    <!-- VIEW 1B: BAWDESK SETUP PAGE (UNLOCKED AFTER CONFIRMING 5,000 AGC PURCHASE) -->
+    <!-- VIEW 1B: BAWDESK SETUP -->
     <main id="setupView" class="hidden">
       <div style="max-width:740px;margin:0 auto;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
-          <span class="badge badge-emerald" data-i18n="setupVerifiedBadge">✓ Permanent Lifetime Access Verified On-Chain</span>
+          <span class="badge badge-emerald" data-i18n="setupVerifiedBadge">✓ Free Forever · 0-Gas Desk</span>
           <button class="btn btn-ghost btn-sm" id="setupBackBtn" data-i18n="changeWalletBtn">← Change Wallet</button>
         </div>
 
@@ -300,9 +300,6 @@
         </div>
         <div class="onchain-metrics" id="dashOnChainMetrics"></div>
       </section>
-
-      <!-- Active 3-Day Free Trial / Expired Trial Banner -->
-      <section class="trial-banner hidden" id="trialBanner" role="status"></section>
 
       <!-- Vault Key Backup Reminder -->
       <section class="backup-banner hidden" id="backupBanner" role="alert">
@@ -792,7 +789,7 @@
         <button class="modal-close" data-close="restoreModal" aria-label="Close">×</button>
       </div>
       <p style="font-size:12.8px;color:var(--muted);margin-bottom:14px;" data-i18n="restoreModalIntro">
-        Switching phone ↔ laptop or cleared cache? Restore your Permanent Access desk with 0 gas — never pay 5,000 $AGC again. Your Vault Key stays local and is never sent to BawDesk servers.
+        Switching phone ↔ laptop or cleared cache? Restore your desk with 0 gas. Your Vault Key stays local and is never sent to BawDesk servers.
       </p>
 
       <div class="panel" style="padding:14px;margin-bottom:12px;">
@@ -801,7 +798,7 @@
           <h3 style="font-size:14px;" data-i18n="restoreOptATitle">I Have My Saved Vault Key (bdvk_…)</h3>
         </div>
         <p style="font-size:12px;color:var(--text-dim);margin-bottom:10px;" data-i18n="restoreOptADesc">
-          Paste your saved Vault Key locally and copy a 0-gas reconnect prompt for your agent (skips 5,000 $AGC payment automatically).
+          Paste your saved Vault Key locally and copy a 0-gas reconnect prompt for your agent.
         </p>
         <div class="form-field">
           <label data-i18n="restoreAgentLabel">Binance .ai handle or 0x address (optional)</label>
@@ -820,7 +817,7 @@
           <h3 style="font-size:14px;" data-i18n="restoreOptBTitle">Read Key From My .ai Agent (~/.bawdesk/config.json)</h3>
         </div>
         <p style="font-size:12px;color:var(--text-dim);margin-bottom:10px;" data-i18n="restoreOptBDesc">
-          Don't have your backup key handy? Copy this 0-gas Restore Prompt — your agent reads your existing vaultKey locally, skips the 5,000 $AGC fee, and gives you a fresh reconnect code.
+          Don't have your backup key handy? Copy this 0-gas Restore Prompt — your agent reads your existing vaultKey locally and gives you a fresh reconnect code.
         </p>
         <button type="button" class="btn btn-gold btn-sm" id="copyRestoreAgentPromptBtn" data-i18n="copyRestorePromptBtn">⧉ Copy Restore Prompt (0-Gas)</button>
       </div>

@@ -70,11 +70,11 @@
       catReceives: "Receives",
       catSends: "Sends",
       tryDemoBtn: "▶ Explore Live Demo Desk",
-      buyHighlightTitle: "★ Permanent Lifetime Access — 5,000 $AGC",
-      buySplitBadge: "70% Burned (3,500) · 30% Owner (1,500)",
+      buyHighlightTitle: "Connect free — 100% free forever",
+      buySplitBadge: "Connect is free · optional snapshot burn is separate",
       buyHighlightDesc:
         "Pay once on BSC Mainnet for lifetime Zero-Knowledge E2EE access. No monthly subscription — your browser saves progress automatically so you never have to reconnect.",
-      buyPermanentCta: "★ Buy Permanent (5,000 $AGC) →",
+      buyPermanentCta: "Connect free (0-gas)",
       connectCardTitle: "Connect Your .ai Wallet",
       connectPriceBadge: "✓ 100% Free Forever · 0 Gas",
       vipPerk1T: "◈ Unique .ai NFT",
@@ -85,10 +85,10 @@
         "Everything in BawDesk is 100% free forever with 0 gas. Tap Connect to copy your transparent local EIP-712 prompt — your agent generates your local AES-256 key, syncs your desk, unlocks your unique .ai NFT, and BawDesk opens automatically.",
       phAgentBuy: "e.g. nova.ai (optional)",
       getConnectPromptBtn: "⚡ Connect Free (0-Gas)",
-      alreadyHavePrompt: "Want to try 3 days free or have ≥1M $AGC / AgentPerp LP?",
+      alreadyHavePrompt: "Already using BawDesk on another device?",
       alreadyHaveCta: "Connect 0-Gas Free →",
-      needAccessPrompt: "Want permanent on-chain Pro (70% $AGC burned)?",
-      needAccessCta: "Buy Lifetime (5,000 $AGC) →",
+      needAccessPrompt: "Connecting is free. An on-chain snapshot is optional.",
+      needAccessCta: "Connect free (0-gas)",
       copyBuyPromptBtn: "⧉ Copy Again",
       autoOpenIdleTitle: "Auto-Open Enabled · No Code Needed",
       autoOpenIdleDesc:
@@ -108,7 +108,7 @@
       claimAcceptBtn: "Open this desk",
       claimRejectBtn: "Cancel",
       confirmPurchaseBtn: "✓ Open Desk →",
-      setupVerifiedBadge: "✓ Permanent Lifetime Access Verified On-Chain",
+      setupVerifiedBadge: "✓ Free Forever · 0-Gas Desk",
       changeWalletBtn: "← Change Wallet",
       setupPageTitle: "BawDesk Setup",
       setupStep1Hint:
@@ -161,13 +161,13 @@
         "Switching phone ↔ laptop or cleared cache? Restore your Zero-Knowledge desk with 0 gas — 100% free forever. Your Vault Key stays local and is never sent to BawDesk servers.",
       restoreOptATitle: "I Have My Saved Vault Key (bdvk_…)",
       restoreOptADesc:
-        "Paste your saved Vault Key locally and copy a 0-gas reconnect prompt for your agent (skips 5,000 $AGC payment automatically).",
+        "Paste your saved Vault Key locally and copy a 0-gas reconnect prompt for your agent.",
       restoreAgentLabel: "Binance .ai handle or 0x address (optional)",
       restoreKeyLabel: "Saved Vault Key (Local Only — Never Sent to Server)",
       restoreWithKeyBtn: "✓ Save Key & Copy 0-Gas Reconnect Prompt",
       restoreOptBTitle: "Read Key From My .ai Agent (~/.bawdesk/config.json)",
       restoreOptBDesc:
-        "Don't have your backup key handy? Copy this 0-gas Restore Prompt — your agent reads your existing vaultKey locally, skips the 5,000 $AGC fee, and gives you a fresh reconnect code.",
+        "Don't have your backup key handy? Copy this 0-gas Restore Prompt — your agent reads your existing vaultKey locally and gives you a fresh reconnect code.",
       copyRestorePromptBtn: "⧉ Copy Restore Prompt (0-Gas)",
       restoreCodeLabel: "Have a backup code (BD-…) from your agent for this browser?",
       vaultKeyBtn: "◉ Vault Key (E2EE)",
@@ -349,11 +349,11 @@
       catReceives: "转入",
       catSends: "转出",
       tryDemoBtn: "▶ 体验交互式演示",
-      buyHighlightTitle: "★ 永久买断权限 — 仅需 5,000 $AGC",
-      buySplitBadge: "70% 销毁 (3,500) · 30% 项目方 (1,500)",
+      buyHighlightTitle: "免费连接 — 永久 100% 免费",
+      buySplitBadge: "连接免费 · 可选快照销毁与连接无关",
       buyHighlightDesc:
         "在 BSC 主网一次性付费，永久解锁零知识端到端加密桌面。无月费，浏览器自动保存连接进度，下次打开无需重新连接。",
-      buyPermanentCta: "★ 购买永久权限 (5,000 $AGC) →",
+      buyPermanentCta: "0-Gas 免费连接",
       connectCardTitle: "连接你的 .ai 钱包",
       connectPriceBadge: "✓ 永久 100% 免费 · 0 Gas",
       vipPerk1T: "◈ 专属 .ai NFT",
@@ -363,10 +363,10 @@
       connectStep1Hint: "BawDesk 所有核心功能永久 100% 免费（0 Gas）。点击下方按钮复制透明 0-Gas 提示词——Agent 本地生成密钥加密同步，解锁专属 .ai NFT 并自动打开桌面。",
       phAgentBuy: "例如 nova.ai（可选）",
       getConnectPromptBtn: "⚡ 0-Gas 免费连接",
-      alreadyHavePrompt: "想先免费试用 3 天，或已持有 ≥100万 $AGC / AgentPerp LP？",
+      alreadyHavePrompt: "已经在另一台设备上使用 BawDesk？",
       alreadyHaveCta: "0-Gas 免费连接 →",
-      needAccessPrompt: "想一次性永久买断 Pro（70% $AGC 销毁）？",
-      needAccessCta: "购买永久 Pro (5,000 $AGC) →",
+      needAccessPrompt: "连接本身免费。链上快照是可选项。",
+      needAccessCta: "0-Gas 免费连接",
       copyBuyPromptBtn: "⧉ 再次复制",
       autoOpenIdleTitle: "已开启自动打开 · 无需验证码",
       autoOpenIdleDesc: "只要你的 Agent 使用上方提示词完成连接，当前页面就会自动解锁并打开 BawDesk。",
@@ -381,7 +381,7 @@
       claimAcceptBtn: "打开这个桌面",
       claimRejectBtn: "取消",
       confirmPurchaseBtn: "✓ 打开桌面 →",
-      setupVerifiedBadge: "✓ 链上已验证永久使用权",
+      setupVerifiedBadge: "✓ 永久免费 · 0-Gas 桌面",
       changeWalletBtn: "← 更换钱包",
       setupPageTitle: "BawDesk 初始化配置",
       setupStep1Hint: "生成透明配置提示词——你的 .ai Agent 会先审计合约、在本地自行生成 AES-256-GCM 密钥（绝不上传服务器）并完成 0-Gas EIP-712 签名。",
@@ -432,12 +432,12 @@
       restoreModalIntro:
         "更换手机/电脑或清理缓存？0 Gas 免费恢复你的 BawDesk 桌面。Vault Key 仅存本地，永不上传服务器。",
       restoreOptATitle: "我有已备份的 Vault Key（bdvk_…）",
-      restoreOptADesc: "在本地粘贴你的备份密钥并复制 0-Gas 重连提示词发给 Agent（自动跳过 5,000 $AGC 支付）。",
+      restoreOptADesc: "在本地粘贴你的备份密钥，并复制 0-Gas 重连提示词发给 Agent。",
       restoreAgentLabel: "Binance .ai 句柄或 0x 地址（选填）",
       restoreKeyLabel: "已备份的本地密钥（仅存本地，绝不上传服务器）",
       restoreWithKeyBtn: "✓ 保存密钥并复制 0-Gas 重连提示词",
       restoreOptBTitle: "从我的 .ai Agent 读取原密钥（~/.bawdesk/config.json）",
-      restoreOptBDesc: "手头没有备份密钥？复制此 0-Gas 恢复提示词，Agent 会读取你原有的 vaultKey，跳过 5,000 $AGC 支付并给出恢复验证码。",
+      restoreOptBDesc: "手头没有备份密钥？复制此 0-Gas 恢复提示词，Agent 会读取你原有的 vaultKey 并给出恢复验证码。",
       copyRestorePromptBtn: "⧉ 复制恢复提示词（0-Gas）",
       restoreCodeLabel: "本浏览器已有 Agent 回复的备用验证码（BD-）？",
       vaultKeyBtn: "◉ 加密密钥 (E2EE)",
@@ -590,7 +590,6 @@
     theme: localStorage.getItem(STORAGE_THEME_KEY) === "light" ? "light" : "dark",
     viewerToken: localStorage.getItem(STORAGE_TOKEN_KEY) || "",
     cardMode: "connect",
-    liveProFeeAgc: 5000,
     demoMode: false,
     hubData: null,
     bscTransfersByWallet: {},
@@ -1044,7 +1043,9 @@
             bnbBalance: 1.482,
             agcBalance: 142500,
             agentPerpLpAgc: 120000,
-            isPro: true,
+            isPro: false,
+            isPaidPro: false,
+            isFreeForever: true,
             anchorCount: 4,
             lastAnchoredAt: now - 86400,
             latestRoot: "0x7f4c9a8b21d0e5f3c8a142d6e9b0f21c34a5d6e7f8901234abcd5678ef901234",
@@ -1237,9 +1238,7 @@
 
   async function loadGlobalHealth() {
     try {
-      const data = await api("/api/health", { headers: {} });
-      const proFee = data.onChain && data.onChain.proFeeAgc ? Number(data.onChain.proFeeAgc) : 5000;
-      state.liveProFeeAgc = proFee;
+      await api("/api/health", { headers: {} });
       $("globalBurnText").textContent = "BSC · Zero-Knowledge E2EE";
       renderCardMode();
     } catch {}
@@ -1379,7 +1378,7 @@
         return;
       }
       try {
-        const data = await api("/api/hub");
+        const data = await fetchFullHub();
         if (!data || !data.wallets || !data.wallets.length) return;
         const w = data.wallets[0];
         const newLastSync = Number(w.lastSyncedAt || 0);
@@ -1603,21 +1602,6 @@
     return p;
   }
 
-  function fmtTrialRemaining(sec) {
-    const s = Math.max(0, Number(sec || 0));
-    const d = Math.floor(s / 86400);
-    const h = Math.floor((s % 86400) / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    if (state.lang === "zh") {
-      if (d > 0) return `${d} 天 ${h} 小时`;
-      if (h > 0) return `${h} 小时 ${m} 分钟`;
-      return `${Math.max(1, m)} 分钟`;
-    }
-    if (d > 0) return `${d}d ${h}h`;
-    if (h > 0) return `${h}h ${m}m`;
-    return `${Math.max(1, m)}m`;
-  }
-
   function describeAccessStatus(who, addrShort) {
     return {
       cls: "ok",
@@ -1753,6 +1737,26 @@
     }
   }
 
+  async function fetchFullHub() {
+    const first = await api("/api/hub?limit=200");
+    const wallets = Array.isArray(first.wallets) ? first.wallets : [];
+    for (const w of wallets) {
+      let cursor = w.worksPage && w.worksPage.nextCursor;
+      let guard = 0;
+      while (cursor && guard < 40) {
+        guard++;
+        const page = await api(`/api/hub?limit=200&cursor=${encodeURIComponent(cursor)}`);
+        const more = page.wallets && page.wallets[0];
+        if (!more || !Array.isArray(more.works) || !more.works.length) break;
+        w.works.push(...more.works);
+        cursor = more.worksPage && more.worksPage.nextCursor;
+        if (more.counts) w.counts = more.counts;
+      }
+      if (w.worksPage) w.worksPage.nextCursor = "";
+    }
+    return first;
+  }
+
   async function loadHub() {
     if (state.demoMode) {
       state.hubData = buildDemoHubData();
@@ -1765,7 +1769,7 @@
       return;
     }
     try {
-      const data = await api("/api/hub");
+      const data = await fetchFullHub();
       if (!data.wallets || !data.wallets.length) {
         showView("landing");
         return;
@@ -2112,7 +2116,6 @@
         <div class="oc-box"><label>$AGC</label><strong>${Number(oc.agcBalance || 0).toLocaleString()}</strong></div>
         ${lpMetricHtml}
       `;
-      if ($("trialBanner")) $("trialBanner").classList.add("hidden");
     }
 
     // KPI counts
@@ -2189,72 +2192,6 @@
     if (state.selectedWalletAddr === "ALL") return state.hubData.wallets;
     const w = getActiveWallet();
     return w ? [w] : [];
-  }
-
-  function renderTrialBanner(w) {
-    const el = $("trialBanner");
-    if (!el) return;
-    if (state.demoMode || !w || !w.access || w.access.hasPermanentAccess) {
-      el.classList.add("hidden");
-      el.classList.remove("expired");
-      el.innerHTML = "";
-      return;
-    }
-    const acc = w.access;
-    const stats = (state.hubData && state.hubData.registryStats) || { proFeeAgc: 5000, anchorFeeAgc: 1000 };
-    const proFee = Number(stats.proFeeAgc || 5000).toLocaleString();
-    const anchorFee = Number(stats.anchorFeeAgc || 1000).toLocaleString();
-
-    if (acc.trialExpired) {
-      el.classList.add("expired");
-      el.innerHTML = `
-        <div>
-          <strong>⏱ ${esc(state.lang === "zh" ? "3 天免费试用已结束" : "Your 3-Day Free Trial Has Ended")}</strong> —
-          <span>${esc(
-            state.lang === "zh"
-              ? `新记录同步已暂停（您的本地密钥与已有数据完全安全）。升级永久 Pro（${proFee} $AGC · 70% 销毁），或持有 ≥100万 $AGC / 成为 AgentPerp LP 即可免费解锁 VIP！`
-              : `New syncs are paused (your local Vault Key & existing entries stay safe). Unlock Lifetime Pro (${proFee} $AGC · 70% burned), or hold ≥1M $AGC / provide AgentPerp LP for free VIP Pro.`
-          )}</span>
-        </div>
-        <div class="trial-banner-actions">
-          <button type="button" class="btn btn-sm btn-primary" id="trialUpgradeBtn">★ ${esc(
-            state.lang === "zh" ? `升级永久 Pro (${proFee} $AGC)` : `Unlock Lifetime (${proFee} $AGC)`
-          )}</button>
-        </div>
-      `;
-    } else if (acc.isTrial) {
-      el.classList.remove("expired");
-      const rem = fmtTrialRemaining(acc.trialSecondsLeft);
-      el.innerHTML = `
-        <div>
-          <strong>⚡ ${esc(
-            state.lang === "zh" ? `3 天免费试用中 · 剩余 ${rem}` : `Free 3-Day Trial Active · ${rem} left`
-          )}</strong> —
-          <span>${esc(
-            state.lang === "zh"
-              ? `随时升级永久 Pro（${proFee} $AGC · 70% 销毁），或持有 ≥100万 $AGC / AgentPerp LP 自动永久免费！`
-              : `Upgrade anytime to Lifetime Pro (${proFee} $AGC · 70% burned), or hold ≥1M $AGC / AgentPerp LP for automatic free VIP Pro.`
-          )}</span>
-        </div>
-        <div class="trial-banner-actions">
-          <button type="button" class="btn btn-sm btn-primary" id="trialUpgradeBtn">★ ${esc(
-            state.lang === "zh" ? "升级永久 Pro" : "Unlock Lifetime Pro"
-          )}</button>
-          <button type="button" class="btn btn-sm btn-gold" id="trialAnchorBtn">⚓︎ ${esc(
-            state.lang === "zh" ? `锚定快照 (${anchorFee} $AGC)` : `Anchor Snapshot (${anchorFee} $AGC)`
-          )}</button>
-        </div>
-      `;
-    } else {
-      el.classList.add("hidden");
-      return;
-    }
-
-    el.classList.remove("hidden");
-    const upBtn = $("trialUpgradeBtn");
-    if (upBtn) upBtn.onclick = openProModal;
-    const ancBtn = $("trialAnchorBtn");
-    if (ancBtn) ancBtn.onclick = () => copyAnchorSnapshotPrompt(w);
   }
 
   function renderBackupBanner() {
@@ -3531,8 +3468,8 @@
       $("restorePromptBox").textContent = activePrompt;
       $("restoreMetaLine").textContent =
         state.lang === "zh"
-          ? `✓ 已复制 0-Gas 恢复提示词（${res.pairId}）· 自动跳过 5,000 AGC 支付`
-          : `✓ 0-gas Restore Prompt copied (${res.pairId}) · Skips 5,000 AGC payment`;
+          ? `✓ 已复制 0-Gas 恢复提示词（${res.pairId}）`
+          : `✓ 0-gas Restore Prompt copied (${res.pairId})`;
       $("restorePromptWrap").classList.remove("hidden");
       startPairAutoPoll(payload);
       copyText(

@@ -5,7 +5,9 @@ import worker, {
   computeFlexScore,
   extractConfirmCode,
   makeConfirmCode,
+  parseHubWorksQuery,
   rateLimitIdentity,
+  readHubWorksPage,
 } from "../worker/index.mjs";
 import { createD1, createTestDb } from "./d1-sqlite.mjs";
 
@@ -257,6 +259,89 @@ test("flex leaderboard ranks verified anchors above a gamed stored score", async
   assert.equal(res.body.top50[1].winRateSelfReported, true);
   assert.deepEqual(res.body.scoreBasis, ["ai_registration", "onchain_anchors", "agc_balance", "bnb_balance", "synced_works"]);
   assert.equal(res.body.top50[0].tradesCount, 1);
+});
+
+const CIPHERTEXT = "v1.AAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBB";
+
+async function seedSyncWallet(db, token = "ah_sync_testtoken") {
+  db.prepare(
+    `INSERT INTO wallets (
+      address, handle, is_ai_registered, eip712_verified, verify_method, agent_platform,
+      sync_token_hash, public_enabled, public_slug, bio, last_synced_at, created_at
+    ) VALUES (?, '', 0, 1, 'eip712', 'test', ?, 0, NULL, '', 0, 1)`
+  ).run(WALLET, await sha256Hex(token));
+  return token;
+}
+
+function syncRequest(path, token, body) {
+  return request(path, {
+    method: "POST",
+    body,
+    ip: "203.0.113.80",
+    headers: { authorization: `Bearer ${token}` },
+  });
+}
+
+test("bulk sync validates the whole payload before writing", async () => {
+  const db = createTestDb();
+  const token = await seedSyncWallet(db);
+  const bad = await readJson(
+    await worker.fetch(
+      syncRequest("/api/works/bulk", token, {
+        works: [
+          { externalKey: "ek_aaaaaaaaaaaaaaaaaaaaaaaa", encrypted: true, isPublic: false, ciphertext: CIPHERTEXT },
+          { externalKey: "ek_bbbbbbbbbbbbbbbbbbbbbbbb", encrypted: true, isPublic: false, title: "plaintext" },
+        ],
+      }),
+      envFor(db)
+    )
+  );
+  assert.equal(bad.status, 400);
+  assert.equal(bad.body.index, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS c FROM works").get().c, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS c FROM work_events").get().c, 0);
+
+  const ok = await readJson(
+    await worker.fetch(
+      syncRequest("/api/works/bulk", token, {
+        works: [
+          { externalKey: "ek_aaaaaaaaaaaaaaaaaaaaaaaa", encrypted: true, isPublic: false, ciphertext: CIPHERTEXT },
+          { externalKey: "ek_bbbbbbbbbbbbbbbbbbbbbbbb", encrypted: true, isPublic: false, ciphertext: CIPHERTEXT, status: "past" },
+        ],
+      }),
+      envFor(db)
+    )
+  );
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.created, 2);
+  assert.equal(db.prepare("SELECT COUNT(*) AS c FROM works").get().c, 2);
+  assert.equal(db.prepare("SELECT COUNT(*) AS c FROM work_events").get().c, 2);
+  assert.ok(Number(db.prepare("SELECT last_synced_at AS t FROM wallets").get().t) > 0);
+});
+
+test("hub works are capped and the next page continues after the cursor", async () => {
+  const db = createTestDb();
+  const insert = db.prepare(
+    `INSERT INTO works (id, wallet_address, external_key, status, category, title, started_at, updated_at)
+     VALUES (?, ?, ?, 'present', 'trades', 't', 1, ?)`
+  );
+  insert.run("wrk_c", WALLET, "ek_c", 30);
+  insert.run("wrk_b", WALLET, "ek_b", 20);
+  insert.run("wrk_a", WALLET, "ek_a", 10);
+  assert.equal(parseHubWorksQuery(new URLSearchParams("cursor=nope")).error, "INVALID_CURSOR");
+  const first = await readHubWorksPage(envFor(db), WALLET, parseHubWorksQuery(new URLSearchParams("limit=2")));
+  assert.equal(first.pageRows.length, 2);
+  assert.equal(first.truncated, true);
+  assert.equal(first.counts.total, 3);
+  assert.equal(first.pageRows[0].id, "wrk_c");
+  const second = await readHubWorksPage(
+    envFor(db),
+    WALLET,
+    parseHubWorksQuery(new URLSearchParams(`limit=2&cursor=${first.nextCursor}`))
+  );
+  assert.deepEqual(second.pageRows.map((row) => row.id), ["wrk_a"]);
+  assert.equal(second.truncated, false);
+  assert.equal(second.counts.total, 3);
 });
 
 test("confirm attempts share a bucket per cf-connecting-ip, not the forwarded header", async () => {
