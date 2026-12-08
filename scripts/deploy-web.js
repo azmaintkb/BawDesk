@@ -2,17 +2,18 @@ const path = require("path");
 const { execFileSync } = require("child_process");
 
 const rootDir = path.join(__dirname, "..");
-const npx = process.platform === "win32" ? "npx.cmd" : "npx";
 
 execFileSync(process.execPath, [path.join("scripts", "build-web.js")], {
   cwd: rootDir,
   stdio: "inherit",
 });
 
-// wrangler deploy --prebuilt reads the esbuild output from scripts/build-web.js.
-// `npx wrangler` works on Windows, macOS, and Linux. This script does not deploy
-// by itself unless you run it; nothing here targets production automatically.
-execFileSync(npx, ["wrangler", "deploy", "--prebuilt"], {
+// `cloudflare deploy --prebuilt` (the `cf` CLI) uploads the output that
+// scripts/build-web.js writes to .cloudflare/output. Plain `wrangler deploy`
+// does not accept --prebuilt. shell: true is needed to run a .cmd on Windows.
+const cli = process.platform === "win32" ? "cloudflare.cmd" : "cloudflare";
+execFileSync(cli, ["deploy", "--prebuilt"], {
   cwd: rootDir,
   stdio: "inherit",
+  shell: true,
 });
