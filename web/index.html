@@ -164,13 +164,20 @@
             <p id="autoOpenDesc" class="auto-open-desc" data-i18n="autoOpenIdleDesc">
               As soon as your agent connects with the prompt above, BawDesk unlocks and opens automatically in this tab.
             </p>
+            <div id="claimAcceptBox" class="hidden" style="margin-top:10px;">
+              <p id="claimAcceptText" style="font-size:12.8px;color:var(--text-dim);margin-bottom:8px;"></p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" id="claimAcceptBtn"></button>
+                <button type="button" class="btn btn-ghost btn-sm" id="claimRejectBtn"></button>
+              </div>
+            </div>
           </div>
 
           <details class="manual-code-details" id="manualCodeDetails">
-            <summary data-i18n="manualCodeSummary">Opening on another browser or device? Enter backup code</summary>
+            <summary data-i18n="manualCodeSummary">Have a backup code for this browser? Enter it</summary>
             <div class="manual-code-inner">
               <div class="field-row" style="margin-bottom:0;">
-                <input type="text" id="landingCodeInput" class="code-input" placeholder="BD-XXXXXX" maxlength="16" autocomplete="off" />
+                <input type="text" id="landingCodeInput" class="code-input" placeholder="BD-XXXXXXXXXX" maxlength="15" autocomplete="off" />
                 <button class="btn btn-primary" id="confirmPurchaseBtn" data-i18n="confirmPurchaseBtn">✓ Open Desk →</button>
               </div>
             </div>
@@ -246,7 +253,7 @@
             After pasting the prompt, your agent signs 0-gas EIP-712, encrypts & syncs your wallet activity locally, and BawDesk opens automatically (or enter backup code below).
           </p>
           <div class="field-row">
-            <input type="text" id="confirmCodeInput" class="code-input" placeholder="BD-XXXXXX" />
+            <input type="text" id="confirmCodeInput" class="code-input" placeholder="BD-XXXXXXXXXX" maxlength="15" autocomplete="off" />
             <button class="btn btn-primary" id="confirmCodeBtn" data-i18n="confirmBtn">Confirm & Open Dashboard</button>
           </div>
           <p id="pairErrorLine" style="font-size:12.5px;color:var(--rose);margin-top:6px;"></p>
@@ -834,7 +841,7 @@
       <div class="form-field" style="margin-bottom:4px;">
         <label data-i18n="restoreCodeLabel">Have a backup code (BD-XXXXXX) from your agent?</label>
         <div class="field-row" style="margin-bottom:0;">
-          <input type="text" id="restoreCodeInput" class="code-input" placeholder="BD-XXXXXX" maxlength="16" autocomplete="off" />
+          <input type="text" id="restoreCodeInput" class="code-input" placeholder="BD-XXXXXXXXXX" maxlength="15" autocomplete="off" />
           <button type="button" class="btn btn-primary btn-sm" id="restoreConfirmCodeBtn" data-i18n="confirmPurchaseBtn">✓ Open Desk →</button>
         </div>
       </div>

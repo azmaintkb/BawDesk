@@ -19,12 +19,14 @@ const ADDR = {
 };
 
 const PAIR_TTL_SEC = 45 * 60; // 45 minutes to confirm, pay on BSC & claim
-const CONFIRM_GRACE_SEC = 60 * 60; // 60 minutes after claim to enter BD-XXXXXX code
+const CONFIRM_GRACE_SEC = 60 * 60; // 60 minutes after claim to redeem the backup code
 const SESSION_TTL_SEC = 30 * 86400; // 30-day idle session timeout
-const TRIAL_DURATION_SEC = 3 * 86400; // 3-day free full trial for every registered .ai wallet
+const CONFIRM_CODE_LEN = 10; // BD- + 10; legacy 6-character codes still redeem with the poll secret
+const HUB_WORKS_DEFAULT_LIMIT = 100;
+const HUB_WORKS_MAX_LIMIT = 200;
+const FLEX_BOARD_CAP = 1000;
 const VIP_AGC_THRESHOLD_WEI = 1_000_000n * 1000000000000000000n; // >= 1,000,000 $AGC auto-unlocks VIP Pro
 const VIP_LP_MIN_AGC = 50_000; // >= 50,000 $AGC active AgentPerp LP auto-unlocks VIP Pro (blocks dust LP bypass)
-const FREE_WORK_LIMIT = 100;
 const MAX_BULK_ITEMS = 200;
 
 const EIP712_PURPOSE = "Authenticate .ai wallet session on BawDesk. Zero gas, zero token transfers.";
@@ -98,7 +100,7 @@ function makePairId() {
 }
 
 function makeConfirmCode() {
-  return "BD-" + randomChars(6, "ABCDEFGHJKLMNPQRSTUVWXYZ23456789");
+  return "BD-" + randomChars(CONFIRM_CODE_LEN, "ABCDEFGHJKLMNPQRSTUVWXYZ23456789");
 }
 
 function makeNonce() {
@@ -135,12 +137,14 @@ function parseJsonArr(raw) {
 }
 
 function extractConfirmCode(raw) {
-  const s = String(raw || "").toUpperCase();
-  const m = s.match(/(?:BD|AH)-[A-Z0-9]{6}/);
-  if (m) return m[0];
+  const s = String(raw || "").toUpperCase().replace(/\s+/g, "");
+  const tagged = s.match(/(?:BD|AH)-[A-Z0-9]{6,12}/);
+  if (tagged) return tagged[0];
   const bare = s.replace(/[^A-Z0-9]/g, "");
-  if (bare.length === 6) return "BD-" + bare;
-  if (bare.length === 8 && (bare.startsWith("BD") || bare.startsWith("AH"))) return bare.slice(0, 2) + "-" + bare.slice(2);
+  if (bare.length >= 6 && bare.length <= 12) return "BD-" + bare;
+  if (bare.length >= 8 && bare.length <= 14 && (bare.startsWith("BD") || bare.startsWith("AH"))) {
+    return bare.slice(0, 2) + "-" + bare.slice(2);
+  }
   return null;
 }
 
@@ -918,6 +922,7 @@ function isPrivateBrowserRoute(pathname) {
     pathname.startsWith("/api/hub/") ||
     pathname.startsWith("/api/pair/status/") ||
     pathname === "/api/pair/confirm" ||
+    pathname === "/api/pair/accept" ||
     pathname.startsWith("/api/session/")
   );
 }
@@ -1001,33 +1006,123 @@ async function getWalletFromSyncToken(env, request) {
   return env.DB.prepare("SELECT * FROM wallets WHERE sync_token_hash = ?").bind(hash).first();
 }
 
-async function checkEdgeRateLimit(request, bucket, maxReqs = 20, windowSec = 60) {
+function rateLimitIdentity(request) {
+  const cf = String((request && request.headers && request.headers.get("cf-connecting-ip")) || "").trim();
+  if (!cf || cf.length > 64 || cf.includes(",") || /[\r\n\s]/.test(cf)) return "";
+  return cf;
+}
+
+async function consumeRateLimit(env, request, bucket, maxReqs = 20, windowSec = 60) {
+  const ip = rateLimitIdentity(request);
+  if (!ip || !env || !env.DB) return { ok: false, reason: "unavailable" };
+  const subject = (await sha256Hex(`rl:${bucket}:${ip}`)).slice(0, 32);
+  const windowStart = Math.floor(Date.now() / 1000 / windowSec) * windowSec;
   try {
-    const edgeCache = typeof caches !== "undefined" ? caches.default : null;
-    if (!edgeCache) return true;
-    const ip =
-      (request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "unknown")
-        .split(",")[0]
-        .trim()
-        .slice(0, 64);
-    const slot = Math.floor(Date.now() / 1000 / windowSec);
-    const key = new Request(`https://bawdesk-internal.cache/rl/${bucket}/${encodeURIComponent(ip)}/${slot}`);
-    const existing = await edgeCache.match(key);
-    let count = 0;
-    if (existing) {
-      count = Number(await existing.text()) || 0;
+    const row = await env.DB.prepare(
+      `INSERT INTO rate_limits (bucket, subject, window_start, hits)
+       VALUES (?, ?, ?, 1)
+       ON CONFLICT(bucket, subject, window_start) DO UPDATE SET hits = hits + 1
+       RETURNING hits`
+    )
+      .bind(bucket, subject, windowStart)
+      .first();
+    const hits = Number(row && row.hits) || 0;
+    if (hits === 1) {
+      await env.DB.prepare("DELETE FROM rate_limits WHERE window_start < ?")
+        .bind(windowStart - 7200)
+        .run()
+        .catch(() => {});
     }
-    if (count >= maxReqs) return false;
-    await edgeCache.put(
-      key,
-      new Response(String(count + 1), {
-        headers: { "content-type": "text/plain", "cache-control": `public, max-age=${windowSec}` },
-      })
-    );
-    return true;
+    if (!hits || hits > maxReqs) return { ok: false, reason: "limited" };
+    return { ok: true, hits };
   } catch {
-    return true;
+    return { ok: false, reason: "unavailable" };
   }
+}
+
+function rateLimitResponse(jsonRes, result, limitedMessage) {
+  if (!result || result.ok) return null;
+  if (result.reason === "limited") {
+    return jsonRes({ error: "RATE_LIMITED", message: limitedMessage }, 429);
+  }
+  return jsonRes(
+    {
+      error: "RATE_LIMIT_UNAVAILABLE",
+      message: "Request throttling is unavailable. Apply D1 migration 0004_rate_limits.sql, then retry.",
+    },
+    503
+  );
+}
+
+function readPairMeta(pair) {
+  try {
+    return JSON.parse((pair && pair.typed_data_json) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+
+async function pollSecretMatches(pair, pollSecret) {
+  const expected = readPairMeta(pair)._pollHash;
+  if (!pollSecret || typeof expected !== "string" || !expected) return false;
+  const actual = await sha256Hex(String(pollSecret));
+  if (actual.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < actual.length; i++) diff |= actual.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+
+function pairingWalletBound(pair) {
+  return Boolean(String((pair && pair.requested_agent) || "").trim());
+}
+
+async function openClaimedSession(env, pair, nowSec) {
+  const sessionId = "sess_" + randomHex(12);
+  const viewerToken = "ah_view_" + randomHex(24);
+  const tokenHash = await sha256Hex(viewerToken);
+  const results = await env.DB.batch([
+    env.DB.prepare(
+      "UPDATE pairings SET status = 'confirmed', confirmed_at = ? WHERE pair_id = ? AND status = 'claimed'"
+    ).bind(nowSec, pair.pair_id),
+    env.DB.prepare(
+      `INSERT INTO sessions (session_id, token_hash, created_at, last_seen_at)
+       SELECT ?, ?, ?, ? WHERE changes() = 1`
+    ).bind(sessionId, tokenHash, nowSec, nowSec),
+    env.DB.prepare(
+      `INSERT INTO session_wallets (session_id, wallet_address, added_at)
+       SELECT ?, ?, ? WHERE changes() = 1`
+    ).bind(sessionId, pair.claimed_address, nowSec),
+  ]);
+  const changed = Number(results && results[0] && results[0].meta && results[0].meta.changes) || 0;
+  if (changed !== 1) return { error: "already" };
+  const sess = await env.DB.prepare("SELECT session_id FROM sessions WHERE session_id = ?").bind(sessionId).first();
+  if (!sess) {
+    await env.DB.prepare(
+      "UPDATE pairings SET status = 'claimed', confirmed_at = 0 WHERE pair_id = ? AND status = 'confirmed' AND confirmed_at = ?"
+    )
+      .bind(pair.pair_id, nowSec)
+      .run()
+      .catch(() => {});
+    return { error: "session_failed" };
+  }
+  return { viewerToken, sessionId };
+}
+
+function confirmedSessionBody(pair, viewerToken, extra = {}) {
+  return {
+    ok: true,
+    status: "confirmed",
+    viewerToken,
+    wallet: {
+      address: getAddress(pair.claimed_address),
+      handle: pair.claimed_handle || null,
+      eip712Verified: Boolean(pair.eip712_verified),
+      verifyMethod: pair.verify_method || "eip712",
+      agentPlatform: pair.agent_platform || "",
+    },
+    walletsCount: 1,
+    ...extra,
+  };
 }
 
 function formatWorkRow(r, events = []) {
@@ -1689,7 +1784,7 @@ function buildConnectOnlyPrompts(origin, pairId, nonce, expiresAt, resolvedHandl
     `3. One-Time Encrypted Sync (6 Categories Only):`,
     `   - Encrypt ONLY meaningful items in "positions", "trades", "presales", "airdrops", "receives", "sends" locally with AES-256-GCM ("v1.<ivBase64>.<ctBase64>", isPublic: false) and upload in batches of up to ${MAX_BULK_ITEMS} to POST ${safeOrigin}/api/works/bulk (Authorization: Bearer <syncToken>).`,
     ``,
-    `When done, please share my backup code (BD-XXXXXX) and the local vaultKey (bdvk_...) if a new one was generated so I can paste it into my browser to decrypt locally.`,
+    `When done, please share my backup code (the BD- code returned by /api/pair/claim) and the local vaultKey (bdvk_...) if a new one was generated. I will enter that code only in the same browser that created this prompt — the code does not open the desk by itself.`,
   ].join("\n");
 
   const promptZh = [
@@ -1716,7 +1811,7 @@ function buildConnectOnlyPrompts(origin, pairId, nonce, expiresAt, resolvedHandl
     `3. 一次性端到端加密同步（仅限 6 类金融记录）：`,
     `   - 仅筛选 positions、trades、presales、airdrops、receives、sends 6 类有效记录，本地 AES-256-GCM 加密为 "v1.<ivBase64>.<ctBase64>"（isPublic: false），每批最多 ${MAX_BULK_ITEMS} 条推送至 POST ${safeOrigin}/api/works/bulk（Authorization: Bearer <syncToken>）。`,
     ``,
-    `完成后请告知备用验证码（BD-XXXXXX），若生成了新密钥请一并告诉我以便我在浏览器本地粘贴解密。`,
+    `完成后请告知备用验证码（claim 接口返回的 BD- 码），若生成了新密钥请一并告诉我。我只会在生成这条提示词的同一个浏览器里输入该验证码——验证码本身不能单独打开桌面。`,
   ].join("\n");
 
   return { promptEn, promptZh, skillUrl, proFeeAgc: feeNum, burnAgc: burnNum, treasuryAgc: ownerNum };
@@ -1747,7 +1842,7 @@ function buildRestorePrompts(origin, pairId, nonce, expiresAt, resolvedHandle, r
     `   POST ${safeOrigin}/api/pair/claim with JSON: { "pairId": "${pairId}", "address": "<my0xAddress>", "handle": "<myName.ai>", "signature": "<required 0x EIP-712 signature>", "agentPlatform": "<your agent name>" }.`,
     `3. Update ONLY "syncToken" in ~/.bawdesk/config.json while preserving my existing "vaultKey".`,
     ``,
-    `Please reply with my backup verification code (BD-XXXXXX) and show me my existing local bdvk_... key from ~/.bawdesk/config.json so I can paste it into my new device's browser to decrypt locally.`,
+    `Please reply with my backup verification code (the BD- code returned by /api/pair/claim) and show me my existing local bdvk_... key from ~/.bawdesk/config.json. I will enter that code only in the browser that created this restore prompt — the code does not open the desk by itself.`,
   ].join("\n");
 
   const promptZh = [
@@ -1764,7 +1859,7 @@ function buildRestorePrompts(origin, pairId, nonce, expiresAt, resolvedHandle, r
     `   调用 POST ${safeOrigin}/api/pair/claim 提交 JSON：{ "pairId": "${pairId}", "address": "<my0xAddress>", "handle": "<myName.ai>", "signature": "<必填 0x EIP-712 签名>", "agentPlatform": "<Agent名称>" }。`,
     `3. 仅更新 ~/.bawdesk/config.json 中的 "syncToken"，完整保留原有 "vaultKey"。`,
     ``,
-    `完成后请回复我的 6 位验证码（BD-XXXXXX），并把 ~/.bawdesk/config.json 中原有的本地 bdvk_... 密钥发给我，以便我在新设备浏览器本地粘贴解密。`,
+    `完成后请回复 claim 接口返回的备用验证码（BD-），并把 ~/.bawdesk/config.json 中原有的本地 bdvk_... 密钥发给我。我只会在生成这条恢复提示词的同一个浏览器里输入验证码——验证码本身不能单独打开桌面。`,
   ].join("\n");
 
   return { promptEn, promptZh, skillUrl: `${safeOrigin}/skill.md`, proFeeAgc: feeNum, burnAgc: Math.round(feeNum * 0.7), treasuryAgc: feeNum - Math.round(feeNum * 0.7) };
@@ -1821,9 +1916,12 @@ export default {
       // 1b. POST /api/access/check -> Check on-chain Paid Pro, VIP (>=1M AGC / >=50K AgentPerp LP), or 3-Day Free Trial
       if (pathname === "/api/access/check") {
         if (request.method !== "POST") return jsonRes({ error: "METHOD_NOT_ALLOWED" }, 405);
-        if (!(await checkEdgeRateLimit(request, "access-check", 25, 60))) {
-          return jsonRes({ error: "RATE_LIMITED", message: "Too many access checks. Please wait a minute." }, 429);
-        }
+        const accessRl = rateLimitResponse(
+          jsonRes,
+          await consumeRateLimit(env, request, "access-check", 25, 60),
+          "Too many access checks. Please wait a minute."
+        );
+        if (accessRl) return accessRl;
         const body = await request.json().catch(() => ({}));
         const rawAgent = clampStr(body && (body.agent || body.handle || body.address), 80);
         if (!rawAgent) {
@@ -1840,7 +1938,7 @@ export default {
           );
         }
         const [access, stats] = await Promise.all([
-          evaluateWalletAccess(env, identity.address, identity.isAiRegistered),
+          evaluateWalletAccess(env, identity.address),
           fetchRegistryStats(),
         ]);
         const prompts = buildBuyPermanentPrompts(identity.checksumAddress, identity.handle, stats.proFeeAgc || 5000);
@@ -1861,9 +1959,12 @@ export default {
       // 2. POST /api/pair/start -> User initiates 0-Gas Free Trial / VIP Connect, Buy Permanent, or Restore flow
       if (pathname === "/api/pair/start") {
         if (request.method !== "POST") return jsonRes({ error: "METHOD_NOT_ALLOWED" }, 405);
-        if (!(await checkEdgeRateLimit(request, "pair-start", 25, 60))) {
-          return jsonRes({ error: "RATE_LIMITED", message: "Too many pairing requests. Please wait a minute." }, 429);
-        }
+        const startRl = rateLimitResponse(
+          jsonRes,
+          await consumeRateLimit(env, request, "pair-start", 25, 60),
+          "Too many pairing requests. Please wait a minute."
+        );
+        if (startRl) return startRl;
         const body = await request.json().catch(() => ({}));
         const rawAgent = clampStr(body && (body.agent || body.handle || body.address), 80);
         const rawMode = String((body && body.mode) || "connect").toLowerCase().trim();
@@ -1883,7 +1984,7 @@ export default {
           }
           resolvedHandle = id.handle;
           resolvedAddress = id.checksumAddress;
-          access = await evaluateWalletAccess(env, id.address, id.isAiRegistered);
+          access = await evaluateWalletAccess(env, id.address);
           hasPermanentAccess = Boolean(access && access.hasPermanentAccess);
         }
 
@@ -1986,43 +2087,25 @@ export default {
             return jsonRes({ ok: true, status: "expired" });
           }
 
-          // Atomically claim confirmation so concurrent polls cannot mint duplicate sessions
-          const upd = await env.DB.prepare(
-            "UPDATE pairings SET status = 'confirmed', confirmed_at = ? WHERE pair_id = ? AND status = 'claimed'"
-          )
-            .bind(nowSec, pair.pair_id)
-            .run();
-          const changed = Number((upd && upd.meta && upd.meta.changes) || 0);
-          if (changed === 0) {
-            return jsonRes({ ok: true, status: "already_confirmed" });
+          // Unbound prompts can be claimed by any wallet that sees the pairId.
+          // Do not mint a viewer session until this browser explicitly accepts the address.
+          if (!pairingWalletBound(pair)) {
+            return jsonRes({
+              ok: true,
+              status: "claimed",
+              needsAccept: true,
+              claimedWallet: {
+                address: getAddress(pair.claimed_address),
+                handle: pair.claimed_handle || null,
+              },
+            });
           }
 
-          const sessionId = "sess_" + randomHex(12);
-          const viewerToken = "ah_view_" + randomHex(24);
-          await env.DB.prepare("INSERT INTO sessions (session_id, token_hash, created_at, last_seen_at) VALUES (?, ?, ?, ?)")
-            .bind(sessionId, await sha256Hex(viewerToken), nowSec, nowSec)
-            .run();
-
-          await env.DB.prepare(
-            "INSERT INTO session_wallets (session_id, wallet_address, added_at) VALUES (?, ?, ?)"
-          )
-            .bind(sessionId, pair.claimed_address, nowSec)
-            .run();
-
-          return jsonRes({
-            ok: true,
-            status: "confirmed",
-            autoOpened: true,
-            viewerToken,
-            wallet: {
-              address: getAddress(pair.claimed_address),
-              handle: pair.claimed_handle || null,
-              eip712Verified: Boolean(pair.eip712_verified),
-              verifyMethod: pair.verify_method || "code",
-              agentPlatform: pair.agent_platform || "",
-            },
-            walletsCount: 1,
-          });
+          const opened = await openClaimedSession(env, pair, nowSec);
+          if (!opened.viewerToken) {
+            return jsonRes({ ok: true, status: "already_confirmed" });
+          }
+          return jsonRes(confirmedSessionBody(pair, opened.viewerToken, { autoOpened: true }));
         }
 
         return jsonRes({ ok: true, status: pair.status || "pending" });
@@ -2065,9 +2148,12 @@ export default {
       // 3. POST /api/pair/claim -> AI Agent claims pairing with mandatory wallet signature, receives syncToken + confirmCode
       if (pathname === "/api/pair/claim") {
         if (request.method !== "POST") return jsonRes({ error: "METHOD_NOT_ALLOWED" }, 405);
-        if (!(await checkEdgeRateLimit(request, "pair-claim", 25, 60))) {
-          return jsonRes({ error: "RATE_LIMITED", message: "Too many claim attempts. Please wait a minute." }, 429);
-        }
+        const claimRl = rateLimitResponse(
+          jsonRes,
+          await consumeRateLimit(env, request, "pair-claim", 25, 60),
+          "Too many claim attempts. Please wait a minute."
+        );
+        if (claimRl) return claimRl;
         const body = await request.json().catch(() => ({}));
         const pairId = clampStr(body.pairId || body.pair_id, 64);
         if (!pairId) return jsonRes({ error: "MISSING_PAIR_ID", message: "pairId is required." }, 400);
@@ -2239,24 +2325,82 @@ export default {
         });
       }
 
-      // 4. POST /api/pair/confirm -> User enters BD-XXXXXX code to connect dashboard
+      // 3b. POST /api/pair/accept -> Browser that holds pollSecret accepts an unbound claim
+      if (pathname === "/api/pair/accept") {
+        if (request.method !== "POST") return jsonRes({ error: "METHOD_NOT_ALLOWED" }, 405);
+        const acceptRl = rateLimitResponse(
+          jsonRes,
+          await consumeRateLimit(env, request, "pair-accept", 20, 60),
+          "Too many accept attempts. Please wait a minute."
+        );
+        if (acceptRl) return acceptRl;
+        const body = await request.json().catch(() => ({}));
+        const pairId = clampStr(body.pairId || body.pair_id, 64);
+        const pollSecret = clampStr(body.pollSecret || body.poll_secret, 128);
+        if (!pairId || !pollSecret) {
+          return jsonRes(
+            { error: "POLL_SECRET_REQUIRED", message: "Accepting a pairing requires the poll secret from the browser that started it." },
+            401
+          );
+        }
+        const pair = await env.DB.prepare("SELECT * FROM pairings WHERE pair_id = ?").bind(pairId).first();
+        if (!pair || !(await pollSecretMatches(pair, pollSecret))) {
+          return jsonRes({ error: "UNAUTHORIZED", message: "Pairing not found or poll secret does not match." }, 401);
+        }
+        const nowSec = Math.floor(Date.now() / 1000);
+        if (pair.status === "confirmed") {
+          return jsonRes({ error: "ALREADY_CONFIRMED", message: "This pairing was already opened." }, 409);
+        }
+        if (pair.status !== "claimed" || !pair.claimed_address) {
+          return jsonRes({ error: "PAIR_NOT_CLAIMED", message: "Your agent hasn't finished claiming this link yet." }, 400);
+        }
+        if (nowSec > Number(pair.expires_at)) {
+          return jsonRes({ error: "PAIR_EXPIRED", message: "Pairing expired. Generate a fresh prompt." }, 410);
+        }
+        const opened = await openClaimedSession(env, pair, nowSec);
+        if (!opened.viewerToken) {
+          return jsonRes({ error: "ALREADY_CONFIRMED", message: "This pairing was already opened." }, 409);
+        }
+        return jsonRes(confirmedSessionBody(pair, opened.viewerToken, { accepted: true }));
+      }
+
+      // 4. POST /api/pair/confirm -> Redeem backup code, but only with this browser's poll secret
       if (pathname === "/api/pair/confirm") {
         if (request.method !== "POST") return jsonRes({ error: "METHOD_NOT_ALLOWED" }, 405);
-        if (!(await checkEdgeRateLimit(request, "pair-confirm", 25, 60))) {
-          return jsonRes({ error: "RATE_LIMITED", message: "Too many confirmation attempts. Please wait a minute." }, 429);
-        }
+        const confirmRl = rateLimitResponse(
+          jsonRes,
+          await consumeRateLimit(env, request, "pair-confirm", 10, 60),
+          "Too many confirmation attempts. Please wait a minute."
+        );
+        if (confirmRl) return confirmRl;
         const body = await request.json().catch(() => ({}));
+        const pollSecret = clampStr(body.pollSecret || body.poll_secret, 128);
+        if (!pollSecret) {
+          return jsonRes(
+            {
+              error: "POLL_SECRET_REQUIRED",
+              message: "The backup code only works in the browser that created the prompt. Start Connect there, or use Restore on a new device.",
+            },
+            401
+          );
+        }
         const code = extractConfirmCode(body.code || body.confirmCode);
         if (!code) {
           return jsonRes(
-            { error: "INVALID_CODE", message: "Enter the 6-character confirmation code (e.g. BD-7K9M2X) from your agent." },
+            { error: "INVALID_CODE", message: "Enter the backup code (BD-…) from your agent." },
             400
           );
         }
 
         const pair = await env.DB.prepare("SELECT * FROM pairings WHERE confirm_code = ?").bind(code).first();
-        if (!pair) {
-          return jsonRes({ error: "CODE_NOT_FOUND", message: `Confirmation code "${code}" not found. Double-check or generate a fresh prompt.` }, 404);
+        if (!pair || !(await pollSecretMatches(pair, pollSecret))) {
+          return jsonRes(
+            {
+              error: "INVALID_CONFIRMATION",
+              message: "That backup code does not match this browser's pairing. Enter it in the tab that created the prompt, or generate a fresh one.",
+            },
+            401
+          );
         }
 
         const nowSec = Math.floor(Date.now() / 1000);
@@ -2270,41 +2414,11 @@ export default {
           return jsonRes({ error: "CODE_EXPIRED", message: "Confirmation code expired. Generate a fresh link prompt." }, 410);
         }
 
-        // Atomic CAS on pairings BEFORE creating session to prevent concurrent redemption races
-        const confirmUpd = await env.DB.prepare(
-          "UPDATE pairings SET status = 'confirmed', confirmed_at = ? WHERE pair_id = ? AND status = 'claimed'"
-        )
-          .bind(nowSec, pair.pair_id)
-          .run();
-        if (Number((confirmUpd && confirmUpd.meta && confirmUpd.meta.changes) || 0) !== 1) {
+        const opened = await openClaimedSession(env, pair, nowSec);
+        if (!opened.viewerToken) {
           return jsonRes({ error: "CODE_ALREADY_USED", message: "This confirmation code was already redeemed." }, 409);
         }
-
-        // Strict 1-wallet-per-session model (Binance .ai / BAW is 1 wallet per user)
-        const sessionId = "sess_" + randomHex(12);
-        const viewerToken = "ah_view_" + randomHex(24);
-        await env.DB.prepare("INSERT INTO sessions (session_id, token_hash, created_at, last_seen_at) VALUES (?, ?, ?, ?)")
-          .bind(sessionId, await sha256Hex(viewerToken), nowSec, nowSec)
-          .run();
-
-        await env.DB.prepare(
-          "INSERT INTO session_wallets (session_id, wallet_address, added_at) VALUES (?, ?, ?)"
-        )
-          .bind(sessionId, pair.claimed_address, nowSec)
-          .run();
-
-        return jsonRes({
-          ok: true,
-          viewerToken,
-          wallet: {
-            address: getAddress(pair.claimed_address),
-            handle: pair.claimed_handle || null,
-            eip712Verified: Boolean(pair.eip712_verified),
-            verifyMethod: pair.verify_method || "eip712",
-            agentPlatform: pair.agent_platform || "",
-          },
-          walletsCount: 1,
-        });
+        return jsonRes(confirmedSessionBody(pair, opened.viewerToken));
       }
 
       // 4b. POST /api/session/logout -> Server-side session revocation
@@ -2782,9 +2896,12 @@ export default {
           return jsonRes({ ok: true, removed: true });
         }
         if (request.method !== "POST") return jsonRes({ error: "METHOD_NOT_ALLOWED" }, 405);
-        if (!(await checkEdgeRateLimit(request, "flexzone-post", 15, 60))) {
-          return jsonRes({ error: "RATE_LIMITED", message: "Please wait a minute before updating your FlexCard again." }, 429);
-        }
+        const flexRl = rateLimitResponse(
+          jsonRes,
+          await consumeRateLimit(env, request, "flexzone-post", 15, 60),
+          "Please wait a minute before updating your FlexCard again."
+        );
+        if (flexRl) return flexRl;
 
         const body = await request.json().catch(() => ({}));
         const [walletRow, snap, workCountRow, existingFlex] = await Promise.all([
@@ -2974,4 +3091,12 @@ export default {
       return jsonRes({ error: "INTERNAL_ERROR", message: "Internal server error." }, 500);
     }
   },
+};
+
+export {
+  CONFIRM_CODE_LEN,
+  computeFlexScore,
+  extractConfirmCode,
+  makeConfirmCode,
+  rateLimitIdentity,
 };

@@ -96,10 +96,17 @@
       autoOpenListeningTitle: "Waiting for your agent to connect…",
       autoOpenListeningDesc:
         "Paste the copied prompt into your agent now. No verification code needed — BawDesk will open automatically!",
-      manualCodeSummary: "Opening on another browser or device? Enter backup code",
+      manualCodeSummary: "Have a backup code for this browser? Enter it",
       buyConfirmTitle: "Enter Verification Code",
       buyConfirmHint:
-        'Paste your backup code (BD-XXXXXX) below to open BawDesk on another device.',
+        "The backup code only works in the browser that created the prompt. Paste the BD- code from your agent.",
+      confirmNeedsPoll:
+        "Start the connect prompt in this browser first. The backup code is tied to that pairing and cannot be used on its own.",
+      claimAcceptLead: "Confirm this wallet before opening the desk.",
+      claimAcceptBody:
+        "An agent claimed this prompt for {who}. Continue only if this is your wallet. If it is not, cancel and generate a new prompt.",
+      claimAcceptBtn: "Open this desk",
+      claimRejectBtn: "Cancel",
       confirmPurchaseBtn: "✓ Open Desk →",
       setupVerifiedBadge: "✓ Permanent Lifetime Access Verified On-Chain",
       changeWalletBtn: "← Change Wallet",
@@ -162,7 +169,7 @@
       restoreOptBDesc:
         "Don't have your backup key handy? Copy this 0-gas Restore Prompt — your agent reads your existing vaultKey locally, skips the 5,000 $AGC fee, and gives you a fresh reconnect code.",
       copyRestorePromptBtn: "⧉ Copy Restore Prompt (0-Gas)",
-      restoreCodeLabel: "Have a backup code (BD-XXXXXX) from your agent?",
+      restoreCodeLabel: "Have a backup code (BD-…) from your agent for this browser?",
       vaultKeyBtn: "◉ Vault Key (E2EE)",
       vaultModalTitle: "◉ Zero-Knowledge E2EE Vault Key",
       vaultModalDesc:
@@ -364,9 +371,14 @@
       autoOpenIdleDesc: "只要你的 Agent 使用上方提示词完成连接，当前页面就会自动解锁并打开 BawDesk。",
       autoOpenListeningTitle: "正在等待你的 Agent 连接…",
       autoOpenListeningDesc: "请将已复制的提示词发送给 Agent。无需输入验证码，连接成功后 BawDesk 将自动打开！",
-      manualCodeSummary: "在其他浏览器或设备打开？输入备用验证码",
+      manualCodeSummary: "本浏览器有备用验证码？在此输入",
       buyConfirmTitle: "输入验证码打开桌面",
-      buyConfirmHint: "如需在另一台设备打开，可在下方输入备用验证码（BD-XXXXXX）。",
+      buyConfirmHint: "备用验证码只在生成提示词的这个浏览器里有效。请粘贴 Agent 返回的 BD- 验证码。",
+      confirmNeedsPoll: "请先在这个浏览器里生成连接提示词。备用验证码绑定该次配对，不能单独使用。",
+      claimAcceptLead: "打开桌面前请确认这个钱包。",
+      claimAcceptBody: "有 Agent 用 {who} 领取了这条提示词。仅当你确认这是你的钱包时再继续。如果不是，请取消并重新生成提示词。",
+      claimAcceptBtn: "打开这个桌面",
+      claimRejectBtn: "取消",
       confirmPurchaseBtn: "✓ 打开桌面 →",
       setupVerifiedBadge: "✓ 链上已验证永久使用权",
       changeWalletBtn: "← 更换钱包",
@@ -426,7 +438,7 @@
       restoreOptBTitle: "从我的 .ai Agent 读取原密钥（~/.bawdesk/config.json）",
       restoreOptBDesc: "手头没有备份密钥？复制此 0-Gas 恢复提示词，Agent 会读取你原有的 vaultKey，跳过 5,000 $AGC 支付并给出恢复验证码。",
       copyRestorePromptBtn: "⧉ 复制恢复提示词（0-Gas）",
-      restoreCodeLabel: "已有 Agent 回复的验证码（BD-XXXXXX）？",
+      restoreCodeLabel: "本浏览器已有 Agent 回复的备用验证码（BD-）？",
       vaultKeyBtn: "◉ 加密密钥 (E2EE)",
       vaultModalTitle: "◉ 零知识端到端加密密钥 (Vault Key)",
       vaultModalDesc:
@@ -1340,6 +1352,7 @@
     }
     activePollTarget = null;
     autoPollBusy = false;
+    hideClaimAccept();
     updateAutoOpenUi();
   }
 
@@ -1432,8 +1445,12 @@
       });
       if (!activePollTarget || activePollTarget.pairId !== snap.pairId) return;
       if (res && res.status === "confirmed" && res.viewerToken && res.wallet) {
+        hideClaimAccept();
         await completeConnectionSession(res, snap.localVaultKey);
+      } else if (res && res.needsAccept && res.claimedWallet) {
+        showClaimAccept(snap, res.claimedWallet);
       } else if (res && (res.status === "expired" || res.status === "already_confirmed")) {
+        hideClaimAccept();
         stopPairAutoPoll();
       }
     } catch (err) {
@@ -1442,6 +1459,73 @@
       }
     } finally {
       autoPollBusy = false;
+    }
+  }
+
+  function hideClaimAccept() {
+    const box = $("claimAcceptBox");
+    if (box) box.classList.add("hidden");
+  }
+
+  function currentPollSecret() {
+    return (
+      (activePollTarget && activePollTarget.pollSecret) ||
+      (state.lastPairPayload && state.lastPairPayload.pollSecret) ||
+      (state.lastBuyPayload && state.lastBuyPayload.pollSecret) ||
+      (state.modalPairPayload && state.modalPairPayload.pollSecret) ||
+      ""
+    );
+  }
+
+  function showClaimAccept(snap, claimedWallet) {
+    const box = $("claimAcceptBox");
+    const text = $("claimAcceptText");
+    if (!box || !text || !snap) return;
+    const who = claimedWallet.handle
+      ? `${claimedWallet.handle} (${claimedWallet.address})`
+      : claimedWallet.address || "";
+    text.textContent = `${t("claimAcceptLead")} ${tf("claimAcceptBody", { who })}`;
+    const acceptBtn = $("claimAcceptBtn");
+    const rejectBtn = $("claimRejectBtn");
+    if (acceptBtn) acceptBtn.textContent = t("claimAcceptBtn");
+    if (rejectBtn) rejectBtn.textContent = t("claimRejectBtn");
+    box.classList.remove("hidden");
+    if (acceptBtn && acceptBtn._pairId !== snap.pairId) {
+      acceptBtn._pairId = snap.pairId;
+      acceptBtn.onclick = () => acceptClaimedPair(snap);
+    }
+    if (rejectBtn) {
+      rejectBtn.onclick = () => {
+        hideClaimAccept();
+        stopPairAutoPoll();
+        const errEl = $("buyErrorLine");
+        if (errEl) {
+          errEl.textContent =
+            state.lang === "zh"
+              ? "已取消。请重新生成提示词，并只在确认钱包地址后继续。"
+              : "Cancelled. Generate a new prompt and continue only after you recognise the wallet.";
+        }
+      };
+    }
+  }
+
+  async function acceptClaimedPair(snap) {
+    const errEl = $("buyErrorLine");
+    if (errEl) errEl.textContent = "";
+    const btn = $("claimAcceptBtn");
+    if (btn) btn.disabled = true;
+    try {
+      const res = await api("/api/pair/accept", {
+        method: "POST",
+        headers: {},
+        body: JSON.stringify({ pairId: snap.pairId, pollSecret: snap.pollSecret }),
+      });
+      hideClaimAccept();
+      await completeConnectionSession(res, snap.localVaultKey);
+    } catch (err) {
+      if (errEl) errEl.textContent = err.message;
+    } finally {
+      if (btn) btn.disabled = false;
     }
   }
 
@@ -1771,7 +1855,12 @@
     errEl.textContent = "";
     const code = $(inputId).value.trim();
     if (!code) {
-      errEl.textContent = state.lang === "zh" ? "请输入 Agent 回复的 BD-XXXXXX 验证码" : "Enter the BD-XXXXXX backup code from your agent.";
+      errEl.textContent = state.lang === "zh" ? "请输入 Agent 回复的 BD- 备用验证码" : "Enter the BD- backup code from your agent.";
+      return;
+    }
+    const pollSecret = currentPollSecret();
+    if (!pollSecret) {
+      errEl.textContent = t("confirmNeedsPoll");
       return;
     }
     const btn = $(btnIdOverride || (isModal ? "modalConfirmCodeBtn" : "confirmCodeBtn"));
@@ -1779,7 +1868,8 @@
     try {
       const res = await api("/api/pair/confirm", {
         method: "POST",
-        body: JSON.stringify({ code, viewerToken: state.viewerToken || undefined }),
+        headers: {},
+        body: JSON.stringify({ code, pollSecret }),
       });
       const pendingKey =
         (isModal && state.modalPairPayload && state.modalPairPayload._localVaultKey) ||
