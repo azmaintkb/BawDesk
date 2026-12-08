@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import worker, { CONFIRM_CODE_LEN, extractConfirmCode, makeConfirmCode, rateLimitIdentity } from "../worker/index.mjs";
+import worker, {
+  CONFIRM_CODE_LEN,
+  computeFlexScore,
+  extractConfirmCode,
+  makeConfirmCode,
+  rateLimitIdentity,
+} from "../worker/index.mjs";
 import { createD1, createTestDb } from "./d1-sqlite.mjs";
 
 const WALLET = "0x0000000000000000000000000000000000000001";
@@ -199,6 +205,58 @@ test("rate limiting fails closed without cf-connecting-ip and ignores x-forwarde
   assert.equal(res.status, 503);
   assert.equal(res.body.error, "RATE_LIMIT_UNAVAILABLE");
   assert.equal(db.prepare("SELECT COUNT(*) AS c FROM rate_limits").get().c, 0);
+});
+
+test("flex score ignores self-reported win rate and profit text", () => {
+  const verified = computeFlexScore({
+    isAiRegistered: true,
+    anchorCount: 1,
+    agcBalance: 0,
+    bnbBalance: 0,
+    worksCount: 2,
+  });
+  const gamed = computeFlexScore({
+    isAiRegistered: true,
+    anchorCount: 1,
+    agcBalance: 0,
+    bnbBalance: 0,
+    worksCount: 2,
+    winRate: 100,
+    historyCount: 50,
+    highlightPnl: "+$1",
+  });
+  assert.equal(verified, 150 + 200 + 16);
+  assert.equal(gamed, verified);
+});
+
+test("flex leaderboard ranks verified anchors above a gamed stored score", async () => {
+  const db = createTestDb();
+  const gamed = "0x1111111111111111111111111111111111111111";
+  const anchored = "0x2222222222222222222222222222222222222222";
+  const insertCard = db.prepare(
+    `INSERT INTO flex_cards (
+      wallet_address, handle, is_ai_registered, tagline, highlight_title, highlight_pnl,
+      win_rate, trades_count, active_count, history_count, anchor_count, agc_balance, bnb_balance,
+      flex_score, nft_seed, nft_rarity, public_slug, posted_at, updated_at
+    ) VALUES (?, ?, ?, '', '', ?, ?, ?, ?, ?, ?, 0, 0, ?, 'seed', 'CYBER', '', 1, ?)`
+  );
+  insertCard.run(gamed, "gamed.ai", 0, "+$1", 100, 999, 400, 400, 0, 99999, 10);
+  insertCard.run(anchored, "anchored.ai", 1, "+$1", 100, 0, 0, 0, 2, 1, 20);
+  db.prepare(
+    `INSERT INTO works (
+      id, wallet_address, external_key, status, category, title, started_at, updated_at
+    ) VALUES ('wrk_flex', ?, 'ek_flex', 'present', 'trades', 'Synced', 1, 1)`
+  ).run(anchored);
+
+  const res = await readJson(await worker.fetch(request("/api/flexzone", { ip: "203.0.113.70" }), envFor(db)));
+  assert.equal(res.status, 200);
+  assert.equal(res.body.top50.length, 2);
+  assert.equal(res.body.top50[0].walletAddress.toLowerCase(), anchored);
+  assert.ok(res.body.top50[0].flexScore > res.body.top50[1].flexScore);
+  assert.equal(res.body.top50[1].highlightPnlSelfReported, true);
+  assert.equal(res.body.top50[1].winRateSelfReported, true);
+  assert.deepEqual(res.body.scoreBasis, ["ai_registration", "onchain_anchors", "agc_balance", "bnb_balance", "synced_works"]);
+  assert.equal(res.body.top50[0].tradesCount, 1);
 });
 
 test("confirm attempts share a bucket per cf-connecting-ip, not the forwarded header", async () => {

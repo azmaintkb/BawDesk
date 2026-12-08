@@ -1522,22 +1522,19 @@ function computeAiNftMeta(address, handle = "") {
   };
 }
 
-function computeFlexScore({ isAiRegistered, anchorCount, agcBalance, bnbBalance, worksCount, winRate, historyCount, highlightPnl }) {
+const FLEX_SCORE_BASIS = ["ai_registration", "onchain_anchors", "agc_balance", "bnb_balance", "synced_works"];
+
+function computeFlexScore({ isAiRegistered, anchorCount, agcBalance, bnbBalance, worksCount }) {
   let score = 0;
   if (isAiRegistered) score += 150;
   score += Math.min(1000, Math.max(0, Number(anchorCount || 0)) * 200);
   score += Math.min(560, Math.round(Math.log10(1 + Math.max(0, Number(agcBalance || 0))) * 80));
   score += Math.min(200, Math.round(Math.max(0, Number(bnbBalance || 0)) * 40));
   score += Math.min(400, Math.max(0, Number(worksCount || 0)) * 8);
-  if (Number(historyCount || 0) >= 3) {
-    score += Math.round(Math.min(100, Math.max(0, Number(winRate || 0))) * 1.5);
-  }
-  const pnlStr = String(highlightPnl || "").trim();
-  if (/^\+\s*\$?\s*[1-9]/.test(pnlStr)) score += 100;
   return Math.round(score);
 }
 
-function formatFlexRow(r, rank = 0) {
+function formatFlexRow(r, rank = 0, overrides = {}) {
   const nft = computeAiNftMeta(r.wallet_address, r.handle || "");
   return {
     rank: Number(rank || 0),
@@ -1546,15 +1543,20 @@ function formatFlexRow(r, rank = 0) {
     isAiRegistered: Boolean(r.is_ai_registered),
     tagline: r.tagline || "",
     highlightTitle: r.highlight_title || "",
+    highlightTitleSelfReported: true,
     highlightPnl: r.highlight_pnl || "",
+    highlightPnlSelfReported: true,
+    taglineSelfReported: true,
     winRate: round(Number(r.win_rate || 0), 1),
-    tradesCount: Number(r.trades_count || 0),
-    activeCount: Number(r.active_count || 0),
-    historyCount: Number(r.history_count || 0),
+    winRateSelfReported: true,
+    tradesCount: overrides.worksCount !== undefined ? Number(overrides.worksCount) : Number(r.trades_count || 0),
+    activeCount: overrides.activeCount !== undefined ? Number(overrides.activeCount) : Number(r.active_count || 0),
+    historyCount: overrides.historyCount !== undefined ? Number(overrides.historyCount) : Number(r.history_count || 0),
     anchorCount: Number(r.anchor_count || 0),
     agcBalance: round(Number(r.agc_balance || 0), 2),
     bnbBalance: round(Number(r.bnb_balance || 0), 4),
-    flexScore: Math.round(Number(r.flex_score || 0)),
+    flexScore: overrides.flexScore !== undefined ? Math.round(Number(overrides.flexScore)) : Math.round(Number(r.flex_score || 0)),
+    scoreBasis: FLEX_SCORE_BASIS,
     publicSlug: r.public_slug || "",
     aiNft: nft,
     postedAt: Number(r.posted_at || 0),
@@ -1562,22 +1564,62 @@ function formatFlexRow(r, rank = 0) {
   };
 }
 
+function presentRankedFlex(item, rank) {
+  return formatFlexRow(item.row, rank, {
+    flexScore: item.score,
+    worksCount: item.worksCount,
+    activeCount: item.activeCount,
+    historyCount: item.historyCount,
+  });
+}
+
+async function loadRankedFlexCards(env) {
+  const res = await env.DB.prepare(
+    `SELECT f.*,
+       (SELECT COUNT(*) FROM works w WHERE w.wallet_address = f.wallet_address) AS works_count,
+       (SELECT COALESCE(SUM(CASE WHEN status IN ('present', 'paused') THEN 1 ELSE 0 END), 0) FROM works w WHERE w.wallet_address = f.wallet_address) AS active_db,
+       (SELECT COALESCE(SUM(CASE WHEN status IN ('past', 'failed') THEN 1 ELSE 0 END), 0) FROM works w WHERE w.wallet_address = f.wallet_address) AS history_db
+     FROM flex_cards f
+     LIMIT ?`
+  )
+    .bind(FLEX_BOARD_CAP + 1)
+    .all();
+  const raw = (res && res.results) || [];
+  const capped = raw.length > FLEX_BOARD_CAP;
+  const rows = capped ? raw.slice(0, FLEX_BOARD_CAP) : raw;
+  const ranked = rows
+    .map((r) => {
+      const worksCount = Number(r.works_count || 0);
+      return {
+        row: r,
+        worksCount,
+        activeCount: Number(r.active_db || 0),
+        historyCount: Number(r.history_db || 0),
+        score: computeFlexScore({
+          isAiRegistered: r.is_ai_registered,
+          anchorCount: r.anchor_count,
+          agcBalance: r.agc_balance,
+          bnbBalance: r.bnb_balance,
+          worksCount,
+        }),
+      };
+    })
+    .sort((a, b) => b.score - a.score || Number(a.row.updated_at || 0) - Number(b.row.updated_at || 0));
+  return { ranked, capped };
+}
+
 async function getWalletFlexRankInfo(env, walletAddress) {
   const addr = String(walletAddress || "").toLowerCase();
-  if (!/^0x[0-9a-f]{40}$/.test(addr)) return { totalRanked: 0, rank: 0, card: null };
-  const [totalRow, myRow] = await Promise.all([
-    env.DB.prepare("SELECT COUNT(*) AS c FROM flex_cards").first(),
-    env.DB.prepare("SELECT * FROM flex_cards WHERE wallet_address = ?").bind(addr).first(),
-  ]);
-  const totalRanked = Number((totalRow && totalRow.c) || 0);
-  if (!myRow) return { totalRanked, rank: 0, card: null };
-  const higherRow = await env.DB.prepare(
-    "SELECT COUNT(*) AS c FROM flex_cards WHERE flex_score > ? OR (flex_score = ? AND updated_at < ?)"
-  )
-    .bind(Number(myRow.flex_score || 0), Number(myRow.flex_score || 0), Number(myRow.updated_at || 0))
-    .first();
-  const rank = Number((higherRow && higherRow.c) || 0) + 1;
-  return { totalRanked, rank, card: formatFlexRow(myRow, rank) };
+  if (!/^0x[0-9a-f]{40}$/.test(addr)) return { totalRanked: 0, rank: 0, card: null, leaderboardCapped: false };
+  const { ranked, capped } = await loadRankedFlexCards(env);
+  const idx = ranked.findIndex((item) => String(item.row.wallet_address).toLowerCase() === addr);
+  if (idx < 0) return { totalRanked: ranked.length, rank: 0, card: null, leaderboardCapped: capped };
+  return {
+    totalRanked: ranked.length,
+    rank: idx + 1,
+    card: presentRankedFlex(ranked[idx], idx + 1),
+    leaderboardCapped: capped,
+  };
 }
 
 function buildAccessSummary(onChain) {
@@ -2590,7 +2632,7 @@ export default {
               bnbBalance: snap.bnbBalance,
               agcBalance: snap.agcBalance,
               agentPerpLpAgc: snap.agentPerpLpAgc,
-              isPro: true,
+              isPro: Boolean(snap.isPaidPro),
               isFreeForever: true,
               isPaidPro: Boolean(snap.isPaidPro),
               isAgcWhale: Boolean(snap.isAgcWhale),
@@ -2848,12 +2890,9 @@ export default {
       // 10c. GET /api/flexzone -> Public FlexZone Top 50 Leaderboard + Caller's Exact Rank
       if (pathname === "/api/flexzone") {
         if (request.method !== "GET") return jsonRes({ error: "METHOD_NOT_ALLOWED" }, 405);
-        const [topRes, totalRow] = await Promise.all([
-          env.DB.prepare("SELECT * FROM flex_cards ORDER BY flex_score DESC, updated_at ASC LIMIT 50").all(),
-          env.DB.prepare("SELECT COUNT(*) AS c FROM flex_cards").first(),
-        ]);
-        const top50 = (topRes.results || []).map((r, idx) => formatFlexRow(r, idx + 1));
-        const totalRanked = Number((totalRow && totalRow.c) || top50.length);
+        const board = await loadRankedFlexCards(env);
+        const top50 = board.ranked.slice(0, 50).map((item, idx) => presentRankedFlex(item, idx + 1));
+        const totalRanked = board.ranked.length;
 
         let targetWallet = clampStr(url.searchParams.get("wallet") || "", 44).toLowerCase();
         if (!/^0x[0-9a-f]{40}$/.test(targetWallet)) {
@@ -2868,13 +2907,23 @@ export default {
             if (sw && sw.wallet_address) targetWallet = sw.wallet_address.toLowerCase();
           }
         }
-        const myInfo = targetWallet ? await getWalletFlexRankInfo(env, targetWallet) : { totalRanked, rank: 0, card: null };
+        let myRank = 0;
+        let myCard = null;
+        if (targetWallet) {
+          const idx = board.ranked.findIndex((item) => String(item.row.wallet_address).toLowerCase() === targetWallet);
+          if (idx >= 0) {
+            myRank = idx + 1;
+            myCard = presentRankedFlex(board.ranked[idx], myRank);
+          }
+        }
         return jsonRes({
           ok: true,
           totalRanked,
+          leaderboardCapped: board.capped,
+          scoreBasis: FLEX_SCORE_BASIS,
           top50,
-          myRank: myInfo.rank,
-          myCard: myInfo.card,
+          myRank,
+          myCard,
         });
       }
 
@@ -2907,7 +2956,14 @@ export default {
         const [walletRow, snap, workCountRow, existingFlex] = await Promise.all([
           env.DB.prepare("SELECT * FROM wallets WHERE address = ?").bind(walletAddress).first(),
           fetchWalletOnChainSnapshot(walletAddress),
-          env.DB.prepare("SELECT COUNT(*) AS c FROM works WHERE wallet_address = ?").bind(walletAddress).first(),
+          env.DB.prepare(
+            `SELECT COUNT(*) AS c,
+                    COALESCE(SUM(CASE WHEN status IN ('present', 'paused') THEN 1 ELSE 0 END), 0) AS active_c,
+                    COALESCE(SUM(CASE WHEN status IN ('past', 'failed') THEN 1 ELSE 0 END), 0) AS history_c
+             FROM works WHERE wallet_address = ?`
+          )
+            .bind(walletAddress)
+            .first(),
           env.DB.prepare("SELECT posted_at FROM flex_cards WHERE wallet_address = ?").bind(walletAddress).first(),
         ]);
         if (!walletRow) return jsonRes({ error: "NOT_FOUND" }, 404);
@@ -2920,9 +2976,9 @@ export default {
         const winRateRaw = Number(body.winRate);
         const winRate = Number.isFinite(winRateRaw) ? round(Math.min(100, Math.max(0, winRateRaw)), 1) : 0;
         const dbWorksCount = Number((workCountRow && workCountRow.c) || 0);
-        const activeCount = Math.min(dbWorksCount + 50, Math.max(0, Math.floor(Number(body.activeCount) || 0)));
-        const historyCount = Math.min(dbWorksCount + 50, Math.max(0, Math.floor(Number(body.historyCount) || 0)));
-        const tradesCount = Math.max(dbWorksCount, activeCount + historyCount);
+        const activeCount = Number((workCountRow && workCountRow.active_c) || 0);
+        const historyCount = Number((workCountRow && workCountRow.history_c) || 0);
+        const tradesCount = dbWorksCount;
         const aiNft = computeAiNftMeta(walletAddress, effectiveHandle);
         const flexScore = computeFlexScore({
           isAiRegistered,
@@ -2930,9 +2986,6 @@ export default {
           agcBalance: snap.agcBalance,
           bnbBalance: snap.bnbBalance,
           worksCount: dbWorksCount,
-          winRate,
-          historyCount,
-          highlightPnl,
         });
         const nowSec = Math.floor(Date.now() / 1000);
         const postedAt = existingFlex && existingFlex.posted_at ? Number(existingFlex.posted_at) : nowSec;
@@ -3062,7 +3115,7 @@ export default {
             aiNft: computeAiNftMeta(w.address, pubHandle || ""),
             flexZone: pubFlex,
             onChain: {
-              isPro: true,
+              isPro: Boolean(snap.isPaidPro),
               isFreeForever: true,
               isPaidPro: Boolean(snap.isPaidPro),
               isAgcWhale: Boolean(snap.isAgcWhale),

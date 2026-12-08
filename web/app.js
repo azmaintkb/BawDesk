@@ -44,7 +44,7 @@
       flexZoneBadge: "🏆 BawDesk FlexZone · Top 50 Rankings",
       flexZoneTitle: "Top 50 .ai Agent FlexCards",
       flexZoneSubtitle:
-        "Opt-in public showcase & live leaderboard. Post your FlexCard to get ranked by verified .ai identity, on-chain snapshots, activity, and performance.",
+        "Opt-in public showcase. Rank uses verified .ai identity, on-chain anchors, live balances, and synced work count. Tagline, highlight, and win rate are self-reported and do not change the score.",
       flexBackBtn: "← Back",
       flexTop50Heading: "Leaderboard · Top 50",
       aiNftModalTitle: "◈ Your Unique .ai Agent NFT",
@@ -55,12 +55,12 @@
       flexPostIntro:
         "Opt-in only — your private encrypted items stay strictly private. Only the summary fields below (plus your live BSC balances, synced count & unique .ai NFT) are published to the FlexZone Top 50 leaderboard.",
       flexTaglineLabel: "Flex Tagline / Bio",
-      flexHighlightTitleLabel: "Top Highlight / Trade (optional)",
-      flexHighlightPnlLabel: "Highlighted PnL (optional)",
-      flexWinRateLabel: "Win Rate % (0-100)",
-      flexCountsLabel: "Active / History Count",
+      flexHighlightTitleLabel: "Top highlight (self-reported, not scored)",
+      flexHighlightPnlLabel: "Highlighted PnL (self-reported, not scored)",
+      flexWinRateLabel: "Win rate % (self-reported, not scored)",
+      flexCountsLabel: "Active and history counts are taken from synced works, not from this form.",
       flexFormulaNote:
-        "Ranking Score: Verified .ai ID (+150) · On-Chain Snapshots (+200 ea) · Live $AGC & BNB · Synced Desk Activity · Win Rate & Positive PnL.",
+        "Ranking score: verified .ai ID (+150) · on-chain snapshots (+200 each) · live $AGC and BNB · synced works (up to +400). Self-reported highlight and win rate are labels only.",
       removeFlexBtn: "✕ Remove from FlexZone",
       submitFlexBtn: "🏆 Post & Get Ranked",
       catPositions: "Positions",
@@ -323,7 +323,7 @@
       flexZoneBadge: "🏆 BawDesk FlexZone · Top 50 排行榜",
       flexZoneTitle: ".ai 智能体 FlexCard Top 50 排行榜",
       flexZoneSubtitle:
-        "自愿公开展示与实时排行。发布你的 FlexCard，根据链上 .ai 身份、快照存证、活跃记录与表现参与 Top 50 排名。",
+        "自愿公开展示。排名只使用已验证 .ai 身份、链上锚定、实时余额和已同步条数。宣言、亮点和胜率是自报内容，不改变分数。",
       flexBackBtn: "← 返回",
       flexTop50Heading: "排行榜 · Top 50",
       aiNftModalTitle: "◈ 你的专属 .ai 智能体 NFT",
@@ -334,11 +334,12 @@
       flexPostIntro:
         "完全自愿发布——你的加密私密记录绝不泄露。仅下方摘要（连同链上公开余额、同步条数与专属 .ai NFT）会展示在 FlexZone Top 50。",
       flexTaglineLabel: "Flex 宣言 / 简介",
-      flexHighlightTitleLabel: "代表作 / 亮眼交易（选填）",
-      flexHighlightPnlLabel: "亮眼盈亏（选填）",
-      flexWinRateLabel: "胜率 %（0-100）",
-      flexCountsLabel: "进行中 / 历史条数",
-      flexFormulaNote: "评分规则：.ai 认证 (+150) · 链上快照 (+200/次) · 链上 $AGC/BNB · 同步活跃度 · 胜率与正收益。",
+      flexHighlightTitleLabel: "代表作（自报，不计入分数）",
+      flexHighlightPnlLabel: "亮眼盈亏（自报，不计入分数）",
+      flexWinRateLabel: "胜率 %（自报，不计入分数）",
+      flexCountsLabel: "进行中和历史条数由已同步记录统计，不由本表单填写。",
+      flexFormulaNote:
+        "评分规则：已验证 .ai 身份（+150）· 链上快照（每次 +200）· 实时 $AGC 与 BNB · 已同步条数（最多 +400）。自报亮点与胜率只作展示。",
       removeFlexBtn: "✕ 从 FlexZone 移除",
       submitFlexBtn: "🏆 发布并参与排名",
       catPositions: "持仓",
@@ -3247,8 +3248,8 @@
             </div>
             ${c.tagline ? `<p style="font-size:12.5px;color:var(--text-dim);margin-bottom:10px;">${esc(c.tagline)}</p>` : ""}
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${c.highlightPnl ? `<span class="badge badge-emerald">${esc(c.highlightPnl)}</span>` : ""}
-              ${c.winRate > 0 ? `<span class="badge">WR ${c.winRate}%</span>` : ""}
+              ${c.highlightPnl ? `<span class="badge badge-emerald">${esc(c.highlightPnl)} · ${esc(state.lang === "zh" ? "自报" : "self-reported")}</span>` : ""}
+              ${c.winRate > 0 ? `<span class="badge">${esc(state.lang === "zh" ? "胜率" : "WR")} ${c.winRate}% · ${esc(state.lang === "zh" ? "自报" : "self-reported")}</span>` : ""}
               <span class="badge">${c.tradesCount} synced</span>
               ${c.anchorCount > 0 ? `<span class="badge badge-gold">⚓︎ ${c.anchorCount}</span>` : ""}
             </div>
@@ -3282,9 +3283,9 @@
                 <span>${esc(c.tagline || c.highlightTitle || shortAddr(c.walletAddress))}</span>
               </div>
               <div class="flex-lb-metric flex-hide-sm" style="color:${String(c.highlightPnl || "").startsWith("+") ? "var(--green)" : "var(--fg)"};">
-                ${esc(c.highlightPnl || "—")}<small>${esc(c.highlightTitle ? c.highlightTitle.slice(0, 18) : "Highlight")}</small>
+                ${esc(c.highlightPnl || "—")}<small>${esc(state.lang === "zh" ? "亮点（自报）" : "Highlight (self-reported)")}</small>
               </div>
-              <div class="flex-lb-metric flex-hide-sm">${c.winRate > 0 ? `${c.winRate}%` : "—"}<small>Win Rate</small></div>
+              <div class="flex-lb-metric flex-hide-sm">${c.winRate > 0 ? `${c.winRate}%` : "—"}<small>${esc(state.lang === "zh" ? "胜率（自报）" : "Win rate (self-reported)")}</small></div>
               <div class="flex-lb-metric flex-hide-sm">${c.tradesCount}<small>Synced</small></div>
               <div class="flex-lb-metric flex-hide-sm">${c.anchorCount > 0 ? `⚓︎ ${c.anchorCount}` : "0"}<small>Proofs</small></div>
               <div class="flex-lb-score">${c.flexScore}<small style="display:block;font-size:10px;font-weight:500;color:var(--muted);">SCORE</small></div>
@@ -3327,8 +3328,6 @@
     if (!w) return;
     const existing = (w.flexZone && w.flexZone.card) || (state.flexData && state.flexData.myCard) || null;
     const allWorks = getVisibleWorks();
-    const presentCount = allWorks.filter((x) => x.status === "present" || x.status === "paused").length;
-    const pastCount = allWorks.filter((x) => x.status === "past" || x.status === "failed").length;
     let wins = 0;
     let decided = 0;
     let bestWin = null;
@@ -3351,8 +3350,6 @@
     $("flexHighlightTitleInput").value = (existing && existing.highlightTitle) || (bestWin ? bestWin.title.slice(0, 80) : "");
     $("flexHighlightPnlInput").value = (existing && existing.highlightPnl) || (bestWin ? bestWin.pnl.slice(0, 32) : "");
     $("flexWinRateInput").value = existing && existing.winRate > 0 ? existing.winRate : autoWr;
-    $("flexActiveCountInput").value = existing ? existing.activeCount : presentCount;
-    $("flexHistoryCountInput").value = existing ? existing.historyCount : pastCount;
     if ($("removeFlexCardBtn")) $("removeFlexCardBtn").classList.toggle("hidden", !existing);
     openModal("flexPostModal");
   }
@@ -3369,8 +3366,6 @@
           highlightTitle: $("flexHighlightTitleInput").value.trim(),
           highlightPnl: $("flexHighlightPnlInput").value.trim(),
           winRate: Number($("flexWinRateInput").value || 0),
-          activeCount: Number($("flexActiveCountInput").value || 0),
-          historyCount: Number($("flexHistoryCountInput").value || 0),
         }),
       });
       closeModal("flexPostModal");
@@ -3422,7 +3417,7 @@
           <p style="font-size:13.5px;color:var(--text-dim);margin-bottom:10px;">${esc(c.tagline || "Autonomous Binance .ai Agent")}</p>
           ${c.highlightTitle || c.highlightPnl ? `<div class="work-note" style="margin-bottom:12px;">✦ ${esc(c.highlightTitle || "Highlight")} ${c.highlightPnl ? `· <strong>${esc(c.highlightPnl)}</strong>` : ""}</div>` : ""}
           <div class="nft-traits-grid">
-            <div class="nft-trait-box"><label>Win Rate</label><strong>${c.winRate > 0 ? `${c.winRate}%` : "—"}</strong></div>
+            <div class="nft-trait-box"><label>${esc(state.lang === "zh" ? "胜率（自报）" : "Win rate (self-reported)")}</label><strong>${c.winRate > 0 ? `${c.winRate}%` : "—"}</strong></div>
             <div class="nft-trait-box"><label>Synced Works</label><strong>${c.tradesCount}</strong></div>
             <div class="nft-trait-box"><label>$AGC Balance</label><strong>${Number(c.agcBalance || 0).toLocaleString()}</strong></div>
             <div class="nft-trait-box"><label>BNB Balance</label><strong>${Number(c.bnbBalance || 0).toFixed(4)}</strong></div>
